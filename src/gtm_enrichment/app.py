@@ -33,18 +33,28 @@ async def _default_stub_handler(req: EnrichRequest, task_id: str) -> EnrichRespo
     )
 
 
-def create_app(enrich_handler: EnrichHandler | None = None) -> FastAPI:
+def create_app(
+    enrich_handler: EnrichHandler | None = None,
+    orchestrator: EnrichmentOrchestrator | None = None,
+) -> FastAPI:
     app = FastAPI(
         title="GTM Data Enrichment Agent",
         version=__version__,
         description="A2A-compatible data enrichment agent with waterfall routing and provenance.",
     )
-    handler = enrich_handler or EnrichmentOrchestrator().enrich
+    orch = orchestrator or (EnrichmentOrchestrator() if enrich_handler is None else None)
+    handler = enrich_handler or orch.enrich
     tasks: dict[str, AsyncTaskResponse] = {}
 
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
+
+    @app.get("/metrics")
+    async def metrics() -> dict[str, object]:
+        if orch is None:
+            return {"total_requests": 0, "cache_hits": 0, "cache_hit_rate": 0.0}
+        return orch.metrics_snapshot()
 
     @app.get("/.well-known/agent.json", response_model=AgentCard)
     async def agent_card() -> AgentCard:

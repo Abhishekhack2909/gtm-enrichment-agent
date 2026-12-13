@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from typing import Optional
 
+from gtm_enrichment.cache import EnrichmentCache
 from gtm_enrichment.config import Settings, get_settings
 from gtm_enrichment.schemas import (
     EnrichRequest,
@@ -48,13 +49,65 @@ def _missing_fields(record: GoldenRecord, threshold: float) -> list[str]:
 
 
 class EnrichmentOrchestrator:
-    """Coordinates waterfall execution, early stopping, and telemetry."""
+    """Coordinates waterfall execution, caching, early stopping, and telemetry."""
 
-    def __init__(self, settings: Optional[Settings] = None) -> None:
+    def __init__(
+        self,
+        settings: Optional[Settings] = None,
+        cache: Optional[EnrichmentCache] = None,
+    ) -> None:
         self.settings = settings or get_settings()
+        self.cache = cache or EnrichmentCache(
+            db_path=self.settings.cache_db_path,
+            ttl_seconds=self.settings.cache_ttl_seconds,
+        )
+        self.total_requests = 0
+        self.cache_hits = 0
+        self.total_cost_usd = 0.0
+        self.total_latency_ms = 0.0
+
+    def metrics_snapshot(self) -> dict[str, object]:
+        hit_rate = (
+            round(self.cache_hits / self.total_requests, 4)
+            if self.total_requests
+            else 0.0
+        )
+        avg_latency = (
+            round(self.total_latency_ms / self.total_requests, 2)
+            if self.total_requests
+            else 0.0
+        )
+        return {
+            "total_requests": self.total_requests,
+            "cache_hits": self.cache_hits,
+            "cache_hit_rate": hit_rate,
+            "avg_latency_ms": avg_latency,
+            "total_estimated_cost_usd": round(self.total_cost_usd, 6),
+            "cache_storage": self.cache.stats(),
+        }
 
     async def enrich(self, req: EnrichRequest, task_id: str) -> EnrichResponse:
         start = time.perf_counter()
+        self.total_requests += 1
+
+        if not req.bypass_cache:
+            cached = self.cache.get(req.domain, req.mode)
+            if cached is not None:
+                self.cache_hits += 1
+                latency = round((time.perf_counter() - start) * 1000, 2)
+                self.total_latency_ms += latency
+                return EnrichResponse(
+                    task_id=task_id,
+                    record=cached,
+                    telemetry=TelemetryMetrics(
+                        latency_ms=latency,
+                        tiers_executed=[EnrichmentTier.CACHE],
+                        cache_hit=True,
+                        llm_provider="none",
+                        estimated_cost_usd=0.0,
+                    ),
+                )
+
         tiers_executed: list[EnrichmentTier] = []
 
         # Tier 1: Deterministic DNS/MX + direct website scrape
@@ -79,6 +132,8 @@ class EnrichmentOrchestrator:
             or not missing
         ):
             telemetry.latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            self.total_latency_ms += telemetry.latency_ms
+            self.cache.set(req.domain, req.mode, record)
             return EnrichResponse(task_id=task_id, record=record, telemetry=telemetry)
 
         # Tier 2: Targeted web search for unresolved fields
@@ -108,5 +163,9 @@ class EnrichmentOrchestrator:
         telemetry.completion_tokens = usage.completion_tokens
         telemetry.estimated_cost_usd = usage.estimated_cost_usd
         telemetry.latency_ms = round((time.perf_counter() - start) * 1000, 2)
+
+        self.total_cost_usd += telemetry.estimated_cost_usd
+        self.total_latency_ms += telemetry.latency_ms
+        self.cache.set(req.domain, req.mode, record)
 
         return EnrichResponse(task_id=task_id, record=record, telemetry=telemetry)
