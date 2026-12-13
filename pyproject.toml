@@ -1,0 +1,27 @@
+[project]
+name = "gtm-enrichment-agent"
+version = "0.1.0"
+description = "A2A-ready GTM Data Enrichment Agent with waterfall routing, source provenance, and evals"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "dnspython>=2.9.2",
+    "fastapi>=0.168.0",
+    "httpx>=0.29.0",
+    "openai>=3.68.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]
+
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
