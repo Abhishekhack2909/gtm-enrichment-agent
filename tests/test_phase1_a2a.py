@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from gtm_enrichment.app import create_app
+from gtm_enrichment.app import _default_stub_handler, create_app
 from gtm_enrichment.schemas import EnrichRequest, ProvenanceField
 
 
@@ -34,7 +34,7 @@ def test_agent_card_and_health():
 
 
 def test_sync_and_async_task_endpoints():
-    client = TestClient(create_app())
+    client = TestClient(create_app(enrich_handler=_default_stub_handler))
 
     sync_res = client.post("/enrich", json={"domain": "https://nebius.com"})
     assert sync_res.status_code == 200

@@ -8,6 +8,7 @@ from typing import Awaitable, Callable
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 
 from gtm_enrichment import __version__
+from gtm_enrichment.orchestrator import EnrichmentOrchestrator
 from gtm_enrichment.schemas import (
     AgentCard,
     AgentSkill,
@@ -38,7 +39,7 @@ def create_app(enrich_handler: EnrichHandler | None = None) -> FastAPI:
         version=__version__,
         description="A2A-compatible data enrichment agent with waterfall routing and provenance.",
     )
-    handler = enrich_handler or _default_stub_handler
+    handler = enrich_handler or EnrichmentOrchestrator().enrich
     tasks: dict[str, AsyncTaskResponse] = {}
 
     @app.get("/health")
