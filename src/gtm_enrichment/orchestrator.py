@@ -149,15 +149,26 @@ class EnrichmentOrchestrator:
             self.total_latency_ms += telemetry.latency_ms
             return EnrichResponse(
                 task_id=task_id,
-                record=GoldenRecord(domain=req.domain, lead_email=req.email),
+                record=GoldenRecord(
+                    domain=req.domain, lead_email=req.email, domain_reachable=None
+                ),
                 telemetry=telemetry,
             )
 
-        # Early stop on free email, unreachable domain, FAST mode, or full confidence
+        if t1.ssrf_blocked:
+            telemetry.llm_error = "ssrf_blocked"
+            telemetry.latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            telemetry.sla_met = telemetry.latency_ms <= req.latency_budget_ms
+            if telemetry.sla_met:
+                self.sla_passes += 1
+            self.total_latency_ms += telemetry.latency_ms
+            return EnrichResponse(task_id=task_id, record=record, telemetry=telemetry)
+
+        # Early stop on free email, unreachable domain (explicit False, not None), FAST mode, or full confidence
         missing = _missing_fields(record, self.settings.confidence_threshold)
         if (
             record.is_free_email_provider
-            or not record.domain_reachable
+            or record.domain_reachable is False
             or req.mode == EnrichmentMode.FAST
             or not missing
         ):

@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
+import os
 import re
+import socket
+import time
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
+from urllib.parse import urljoin, urlparse
 
 import dns.resolver
 import httpx
 from bs4 import BeautifulSoup
 
-from gtm_enrichment.schemas import EnrichmentTier, GoldenRecord, ProvenanceField
+from gtm_enrichment.schemas import EnrichRequest, EnrichmentTier, GoldenRecord, ProvenanceField
 
 FREE_EMAIL_DOMAINS = frozenset({
     "gmail.com",
@@ -63,6 +68,72 @@ AI_HIRING_KEYWORDS = [
 class Tier1Result:
     record: GoldenRecord
     fetched_pages: dict[str, str] = field(default_factory=dict)
+    ssrf_blocked: bool = False
+    timing: dict[str, Any] = field(default_factory=dict)
+
+
+_NAT64_PREFIX = ipaddress.IPv6Network("64:ff9b::/96")
+
+
+def _is_disallowed_ip(ip_str: str) -> bool:
+    addr = ipaddress.ip_address(ip_str.split("%")[0])
+    # Unwrap RFC 6052 NAT64 synthesized IPv6 addresses (e.g. Windows/ISP DNS64)
+    # and validate the embedded IPv4 address so public IPv4 hosts aren't false-blocked.
+    if isinstance(addr, ipaddress.IPv6Address) and addr in _NAT64_PREFIX:
+        addr = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+    return (
+        addr.is_private
+        or addr.is_loopback
+        or addr.is_link_local
+        or addr.is_multicast
+        or addr.is_reserved
+        or addr.is_unspecified
+    )
+
+
+def check_host_safety(hostname: str) -> tuple[bool, bool]:
+    """Return (is_safe_to_fetch, is_ssrf_blocked).
+
+    Distinguishes DNS resolution errors (False, False) from resolved
+    private/loopback/link-local/reserved IPs (False, True).
+    """
+    try:
+        infos = socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
+    except OSError:
+        return False, False
+    if not infos:
+        return False, False
+    for info in infos:
+        ip_str = info[4][0]
+        try:
+            if _is_disallowed_ip(ip_str):
+                return False, True
+        except ValueError:
+            return False, True
+    return True, False
+
+
+def resolve_and_check_host(hostname: str) -> bool:
+    """Return True iff hostname resolves and ALL resolved IPs are public/safe."""
+    safe, _ = check_host_safety(hostname)
+    return safe
+
+
+def _validate_redirect_url(raw_url: str) -> tuple[Optional[str], bool]:
+    """Validate redirect target scheme, hostname, and resolved IP."""
+    parsed = urlparse(raw_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return None, True
+    if parsed.port not in (None, 80, 443):
+        return None, True
+    try:
+        EnrichRequest.normalize_domain(parsed.hostname)
+    except ValueError:
+        return None, True
+    safe, ssrf_blocked = check_host_safety(parsed.hostname)
+    if not safe:
+        return None, ssrf_blocked
+    return raw_url, False
 
 
 def _classify_mx(mx_hosts: list[str]) -> str:
@@ -116,6 +187,17 @@ def _clean_text(html: str, max_chars: int = 4000) -> tuple[str, dict[str, str]]:
         if tag and tag.get("content"):
             meta[key] = str(tag["content"]).strip()
 
+    # Extract JSON-LD Organization name before stripping <script> tags
+    for ld_script in soup.find_all("script", attrs={"type": "application/ld+json"}):
+        raw_ld = ld_script.string or ""
+        org_match = re.search(
+            r'"@type"\s*:\s*"Organization"[^}]*"name"\s*:\s*"([^"]{2,60})"',
+            raw_ld,
+        )
+        if org_match:
+            meta["jsonld_org_name"] = org_match.group(1).strip()
+            break
+
     for noise in soup(["script", "style", "noscript", "svg"]):
         noise.decompose()
 
@@ -124,18 +206,52 @@ def _clean_text(html: str, max_chars: int = 4000) -> tuple[str, dict[str, str]]:
 
 
 async def _fetch_page(
-    client: httpx.AsyncClient, url: str
-) -> tuple[str, Optional[str], dict[str, str]]:
+    client: httpx.AsyncClient,
+    url: str,
+    prechecked_host: Optional[str] = None,
+    hop_timings: Optional[list[float]] = None,
+) -> tuple[str, Optional[str], dict[str, str], bool]:
+    """Fetch URL with manual redirects (max 3 hops) and SSRF IP checks per hop."""
+    current_url = url
+    visited: set[str] = set()
     try:
-        resp = await client.get(url, follow_redirects=True)
-        if resp.status_code >= 400 or "text/html" not in resp.headers.get(
-            "content-type", ""
-        ):
-            return url, None, {}
-        text, meta = _clean_text(resp.text)
-        return str(resp.url), text, meta
+        for hop in range(4):  # initial + up to 3 redirect hops
+            if current_url in visited:
+                return current_url, None, {}, False
+            visited.add(current_url)
+
+            parsed = urlparse(current_url)
+            if not parsed.hostname:
+                return current_url, None, {}, True
+            if hop == 0 and not (prechecked_host and parsed.hostname == prechecked_host):
+                safe, ssrf_blocked = await asyncio.to_thread(check_host_safety, parsed.hostname)
+                if not safe:
+                    return current_url, None, {}, ssrf_blocked
+
+            t_req = time.perf_counter()
+            resp = await client.get(current_url, follow_redirects=False)
+            if hop > 0 and hop_timings is not None:
+                hop_timings.append(round((time.perf_counter() - t_req) * 1000, 1))
+            if resp.status_code in (301, 302, 303, 307, 308):
+                location = resp.headers.get("location")
+                if not location:
+                    return current_url, None, {}, False
+                next_url = urljoin(current_url, location)
+                valid_next, ssrf_blocked = await asyncio.to_thread(_validate_redirect_url, next_url)
+                if not valid_next:
+                    return next_url, None, {}, ssrf_blocked
+                current_url = valid_next
+                continue
+
+            if resp.status_code >= 400 or "text/html" not in resp.headers.get(
+                "content-type", ""
+            ):
+                return str(resp.url), None, {}, False
+            text, meta = _clean_text(resp.text)
+            return str(resp.url), text, meta, False
+        return current_url, None, {}, False
     except Exception:
-        return url, None, {}
+        return current_url, None, {}, False
 
 
 async def run_tier1(
@@ -147,6 +263,18 @@ async def run_tier1(
     """Run deterministic DNS/MX checks and direct website scraping in parallel."""
     record = GoldenRecord(domain=domain, lead_email=lead_email)
 
+    debug_timing = os.environ.get("GTM_DEBUG_TIMING") == "1"
+    t_total = time.perf_counter()
+    timing: dict[str, Any] = {
+        "dns_ms": 0.0,
+        "ssrf_ms": 0.0,
+        "mx_ms": 0.0,
+        "homepage_ms": 0.0,
+        "secondary_ms": [],
+        "redirect_hops_ms": [],
+        "total_ms": 0.0,
+    }
+
     # Sub-millisecond fast-path for consumer/free email domains
     if is_free_email_domain(domain):
         record.is_free_email_provider = True
@@ -157,7 +285,33 @@ async def run_tier1(
             tier=EnrichmentTier.ABSTAINED,
             abstention_reason="Free consumer email domain; skipped corporate scraping",
         )
-        return Tier1Result(record=record)
+        if debug_timing:
+            timing["total_ms"] = round((time.perf_counter() - t_total) * 1000, 1)
+        return Tier1Result(record=record, timing=timing if debug_timing else {})
+
+    # Resolve hostname ONCE per request: reuse for SSRF check, NXDOMAIN fast-exit, and hop 0
+    t_dns = time.perf_counter()
+    host_safe, ssrf_blocked = await asyncio.to_thread(check_host_safety, domain)
+    dns_elapsed = round((time.perf_counter() - t_dns) * 1000, 1)
+    timing["dns_ms"] = dns_elapsed
+    timing["ssrf_ms"] = 0.0  # Validated on the single resolution above
+
+    if ssrf_blocked:
+        record.domain_reachable = None
+        timing["total_ms"] = round((time.perf_counter() - t_total) * 1000, 1)
+        return Tier1Result(record=record, ssrf_blocked=True, timing=timing if debug_timing else {})
+
+    if not host_safe:
+        # Definite DNS resolution failure (NXDOMAIN / no address): return immediately
+        record.domain_reachable = False
+        record.company_name = ProvenanceField(
+            value=company_name_hint,
+            confidence=0.5 if company_name_hint else 0.0,
+            tier=EnrichmentTier.ABSTAINED,
+            abstention_reason="Domain DNS did not resolve",
+        )
+        timing["total_ms"] = round((time.perf_counter() - t_total) * 1000, 1)
+        return Tier1Result(record=record, timing=timing if debug_timing else {})
 
     base_url = f"https://{domain}"
     candidate_urls = [
@@ -168,32 +322,60 @@ async def run_tier1(
     ]
 
     headers = {"User-Agent": "Mozilla/5.0 (compatible; GTM-Enrichment-Agent/0.1)"}
-    per_req_timeout = min(timeout, 1.55)
+    # Keep internal budget below fast-mode 2000ms SLA so partial results return before hard timeout
+    elapsed_s = time.perf_counter() - t_total
+    internal_budget_s = max(0.2, min(timeout * 0.85, 1.70) - elapsed_s)
+    per_req_timeout = internal_budget_s
+    hop_timings: list[float] = []
+    page_ms: list[float] = [0.0, 0.0, 0.0, 0.0]
 
-    async def _fetch_all() -> list[tuple[str, Optional[str], dict[str, str]]]:
+    async def _timed_fetch(client: httpx.AsyncClient, idx: int, u: str):
+        t0 = time.perf_counter()
+        res = await _fetch_page(client, u, prechecked_host=domain, hop_timings=hop_timings)
+        page_ms[idx] = round((time.perf_counter() - t0) * 1000, 1)
+        return res
+
+    async def _timed_mx():
+        t0 = time.perf_counter()
+        res = await asyncio.to_thread(lookup_mx_sync, domain)
+        timing["mx_ms"] = round((time.perf_counter() - t0) * 1000, 1)
+        return res
+
+    async def _fetch_all() -> list[tuple[str, Optional[str], dict[str, str], bool]]:
         async with httpx.AsyncClient(
-            timeout=per_req_timeout, headers=headers
+            timeout=per_req_timeout, headers=headers, follow_redirects=False
         ) as client:
-            tasks = [asyncio.create_task(_fetch_page(client, u)) for u in candidate_urls]
-            done, pending = await asyncio.wait(tasks, timeout=min(timeout, 1.65))
+            tasks = [
+                asyncio.create_task(_timed_fetch(client, idx, u))
+                for idx, u in enumerate(candidate_urls)
+            ]
+            done, pending = await asyncio.wait(tasks, timeout=internal_budget_s)
             for p in pending:
                 p.cancel()
-            out: list[tuple[str, Optional[str], dict[str, str]]] = []
+            out: list[tuple[str, Optional[str], dict[str, str], bool]] = []
             for t in tasks:
                 if t in done and not t.cancelled():
                     try:
                         out.append(t.result())
                     except Exception:
-                        out.append(("", None, {}))
+                        out.append(("", None, {}, False))
                 else:
-                    out.append(("", None, {}))
+                    out.append(("", None, {}, False))
             return out
 
     # Run DNS/MX and HTTP fetches concurrently to minimize inbound latency
     (reachable, mx_provider), results = await asyncio.gather(
-        asyncio.to_thread(lookup_mx_sync, domain),
+        _timed_mx(),
         _fetch_all(),
     )
+    timing["homepage_ms"] = page_ms[0]
+    timing["secondary_ms"] = page_ms[1:]
+    timing["redirect_hops_ms"] = hop_timings
+    timing["total_ms"] = round((time.perf_counter() - t_total) * 1000, 1)
+
+    if any(blocked for _, _, _, blocked in results):
+        record.domain_reachable = None
+        return Tier1Result(record=record, ssrf_blocked=True)
 
     record.domain_reachable = reachable
     if mx_provider:
@@ -205,7 +387,7 @@ async def run_tier1(
             tier=EnrichmentTier.TIER_1_DETERMINISTIC,
         )
 
-    if not reachable and not any(text for _, text, _ in results):
+    if not reachable and not any(text for _, text, _, _ in results):
         record.company_name = ProvenanceField(
             value=company_name_hint,
             confidence=0.5 if company_name_hint else 0.0,
@@ -217,15 +399,19 @@ async def run_tier1(
     fetched_pages: dict[str, str] = {}
     homepage_meta: dict[str, str] = {}
 
-    for idx, (final_url, text, meta) in enumerate(results):
+    for idx, (final_url, text, meta, _) in enumerate(results):
         if text:
             fetched_pages[final_url] = text
         if idx == 0:
             homepage_meta = meta
 
-    # Company name from og:site_name, application-name, title (preferring domain-stem match), or copyright
+    # Company name from og:site_name, application-name, JSON-LD Organization, title (preferring domain-stem match), or body/copyright
     domain_stem = domain.split(".")[0].lower()
-    site_name = homepage_meta.get("og_site_name") or homepage_meta.get("application_name")
+    site_name = (
+        homepage_meta.get("og_site_name")
+        or homepage_meta.get("application_name")
+        or homepage_meta.get("jsonld_org_name")
+    )
     if site_name:
         record.company_name = ProvenanceField(
             value=site_name,
@@ -242,17 +428,19 @@ async def run_tier1(
             og_title = homepage_meta.get("og_title") or ""
             og_parts = [p.strip() for p in re.split(r"\s*[|\-–—:]\s*", og_title) if p.strip()]
             stem_match = next((p for p in og_parts if domain_stem in p.lower()), None)
-        chosen = stem_match or (parts[0] if parts else None)
-        if chosen and len(chosen) <= 60:
+
+        if stem_match and len(stem_match) <= 60:
             record.company_name = ProvenanceField(
-                value=chosen,
-                confidence=0.88 if stem_match else 0.72,
+                value=stem_match,
+                confidence=0.88,
                 source_url=base_url,
                 evidence_snippet=f"<title>{raw_title[:160]}</title>",
                 tier=EnrichmentTier.TIER_1_DETERMINISTIC,
             )
         else:
-            home_text = fetched_pages.get(base_url, "")
+            # Look for copyright or exact domain-stem word in homepage text before falling back to generic title tagline
+            home_text = next(iter(fetched_pages.values()), "")
+            stem_body_match = re.search(rf"\b({re.escape(domain_stem)})\b", home_text, re.IGNORECASE)
             copy_match = re.search(
                 r"(?:©|copyright)\s*(?:\d{4})?\s*([A-Z][A-Za-z0-9 .&-]{1,40})",
                 home_text,
@@ -261,9 +449,28 @@ async def run_tier1(
                 brand = copy_match.group(1).strip(" .,-")
                 record.company_name = ProvenanceField(
                     value=brand,
-                    confidence=0.76,
+                    confidence=0.80,
                     source_url=base_url,
                     evidence_snippet=copy_match.group(0)[:160],
+                    tier=EnrichmentTier.TIER_1_DETERMINISTIC,
+                )
+            elif stem_body_match:
+                brand = stem_body_match.group(1)
+                start_idx = max(0, stem_body_match.start() - 30)
+                snippet = home_text[start_idx : start_idx + 120]
+                record.company_name = ProvenanceField(
+                    value=brand,
+                    confidence=0.82,
+                    source_url=base_url,
+                    evidence_snippet=snippet,
+                    tier=EnrichmentTier.TIER_1_DETERMINISTIC,
+                )
+            elif parts and len(parts[0]) <= 60:
+                record.company_name = ProvenanceField(
+                    value=parts[0],
+                    confidence=0.72,
+                    source_url=base_url,
+                    evidence_snippet=f"<title>{raw_title[:160]}</title>",
                     tier=EnrichmentTier.TIER_1_DETERMINISTIC,
                 )
 
@@ -327,4 +534,8 @@ async def run_tier1(
             tier=EnrichmentTier.TIER_1_DETERMINISTIC,
         )
 
-    return Tier1Result(record=record, fetched_pages=fetched_pages)
+    return Tier1Result(
+        record=record,
+        fetched_pages=fetched_pages,
+        timing=timing if debug_timing else {},
+    )

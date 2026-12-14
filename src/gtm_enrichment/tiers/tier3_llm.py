@@ -51,8 +51,48 @@ Security & Grounding Rules:
 }"""
 
 
+_STOPWORDS = frozenset({
+    "the", "and", "for", "with", "from", "that", "this", "are", "was", "were",
+    "has", "have", "had", "into", "over", "under", "about", "inc", "llc", "ltd",
+})
+
+# Deliberate allowlist of explicit hiring phrases (avoids marketing copy false positives)
+_HIRING_PHRASES = (
+    "we're hiring",
+    "we are hiring",
+    "is hiring",
+    "now hiring",
+    "open roles",
+    "open positions",
+    "join our team",
+    "careers at",
+    "view open",
+    "apply now",
+    "current openings",
+    "job openings",
+)
+
+_AI_ML_TERMS = (
+    "ai",
+    "ml",
+    "machine learning",
+    "llm",
+    "llms",
+    "inference",
+    "gpu",
+    "gpus",
+    "deep learning",
+    "neural",
+)
+
+
 def _norm_ws(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def _content_tokens(text: str) -> list[str]:
+    tokens = re.findall(r"[a-z0-9]+", text.lower())
+    return [t for t in tokens if len(t) >= 3 and t not in _STOPWORDS]
 
 
 def _build_context(
@@ -83,22 +123,59 @@ def _build_context(
     return "\n".join(blocks), allowed_sources
 
 
+def _check_grounding(
+    value: Any,
+    source_url: Any,
+    evidence: Any,
+    allowed_sources: dict[str, str] | set[str],
+    is_boolean_hiring: bool = False,
+) -> Optional[str]:
+    """Return None if grounded, else specific rejection reason."""
+    if not isinstance(source_url, str) or source_url not in allowed_sources:
+        return "Rejected by grounding gate: unverified source_url"
+    if not isinstance(evidence, str):
+        return "Rejected by grounding gate: non-verbatim evidence"
+
+    ev_norm = _norm_ws(evidence)
+    if len(ev_norm) < 15:
+        return "Rejected by grounding gate: non-verbatim evidence"
+
+    if isinstance(allowed_sources, dict):
+        src_text = allowed_sources.get(source_url)
+        if src_text is None or ev_norm not in src_text:
+            return "Rejected by grounding gate: non-verbatim evidence"
+
+    if is_boolean_hiring:
+        if not isinstance(value, bool):
+            return "Rejected by grounding gate: value not supported by evidence"
+        if not any(phrase in ev_norm for phrase in _HIRING_PHRASES):
+            return "Rejected by grounding gate: no hiring phrase in evidence"
+        if not any(re.search(rf"\b{re.escape(term)}\b", ev_norm) for term in _AI_ML_TERMS):
+            return "Rejected by grounding gate: hiring evidence not AI/ML-specific"
+        return None
+
+    val_tokens = _content_tokens(str(value))
+    if not val_tokens:
+        return "Rejected by grounding gate: value not supported by evidence"
+    ev_token_set = set(re.findall(r"[a-z0-9]+", ev_norm))
+    matched = sum(1 for t in val_tokens if t in ev_token_set or t in ev_norm)
+    if (matched / len(val_tokens)) < 0.8:
+        return "Rejected by grounding gate: value not supported by evidence"
+    return None
+
+
 def _evidence_is_grounded(
     source_url: Any,
     evidence: Any,
     allowed_sources: dict[str, str] | set[str],
 ) -> bool:
-    if not isinstance(source_url, str) or not isinstance(evidence, str):
-        return False
-    ev_norm = _norm_ws(evidence)
-    if len(ev_norm) < 6:
-        return False
-    if isinstance(allowed_sources, set):
-        return source_url in allowed_sources
-    src_text = allowed_sources.get(source_url)
-    if src_text is None:
-        return False
-    return ev_norm in src_text or ev_norm[:32] in src_text
+    return _check_grounding("placeholder_ok", source_url, evidence, allowed_sources) is None or (
+        isinstance(source_url, str)
+        and source_url in allowed_sources
+        and isinstance(evidence, str)
+        and len(_norm_ws(evidence)) >= 15
+        and (not isinstance(allowed_sources, dict) or _norm_ws(evidence) in allowed_sources[source_url])
+    )
 
 
 def _validate_and_apply(
@@ -127,7 +204,8 @@ def _validate_and_apply(
         src = raw.get("source_url")
         ev = raw.get("evidence_snippet")
         conf = float(raw.get("confidence") or 0.0)
-        if not _evidence_is_grounded(src, ev, allowed_sources):
+        rejection = _check_grounding(raw["value"], src, ev, allowed_sources)
+        if rejection:
             setattr(
                 record,
                 fname,
@@ -135,7 +213,7 @@ def _validate_and_apply(
                     value=None,
                     confidence=0.0,
                     tier=EnrichmentTier.ABSTAINED,
-                    abstention_reason="Rejected by grounding gate: unverified source_url or non-verbatim evidence",
+                    abstention_reason=rejection,
                 ),
             )
             continue
@@ -163,7 +241,24 @@ def _validate_and_apply(
         src = raw.get("source_url")
         ev = raw.get("evidence_snippet")
         conf = float(raw.get("confidence") or 0.0)
-        if not _evidence_is_grounded(src, ev, allowed_sources):
+        rejection = _check_grounding(
+            raw["value"],
+            src,
+            ev,
+            allowed_sources,
+            is_boolean_hiring=(fname == "ai_ml_hiring"),
+        )
+        if rejection:
+            setattr(
+                record.infra_signals,
+                fname,
+                ProvenanceField(
+                    value=None,
+                    confidence=0.0,
+                    tier=EnrichmentTier.ABSTAINED,
+                    abstention_reason=rejection,
+                ),
+            )
             continue
         setattr(
             record.infra_signals,

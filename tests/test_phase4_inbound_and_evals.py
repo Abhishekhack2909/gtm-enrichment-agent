@@ -48,6 +48,32 @@ async def test_latency_budget_graceful_timeout(tmp_path):
     assert res.telemetry.timed_out_early is True
     assert res.telemetry.sla_met is False
     assert res.record.domain == "slow-site.com"
+    assert res.record.domain_reachable is None
+
+
+async def test_unknown_reachability_does_not_take_unreachable_path(tmp_path):
+    from gtm_enrichment.schemas import GoldenRecord
+    from gtm_enrichment.tiers.tier1_deterministic import Tier1Result
+
+    orch = EnrichmentOrchestrator(
+        settings=Settings(cache_db_path=str(tmp_path / "unknown_reach.db"))
+    )
+    with (
+        patch(
+            "gtm_enrichment.orchestrator.run_tier1",
+            new=AsyncMock(
+                return_value=Tier1Result(
+                    record=GoldenRecord(domain="slow-live.com", domain_reachable=None)
+                )
+            ),
+        ),
+        patch("gtm_enrichment.orchestrator.run_tier2_search", new=AsyncMock(return_value=[])) as mock_t2,
+    ):
+        await orch.enrich(
+            EnrichRequest(domain="slow-live.com", mode=EnrichmentMode.DEEP, latency_budget_ms=5000),
+            task_id="task_unknown",
+        )
+    mock_t2.assert_called_once()
 
 
 def test_eval_percentile_and_provenance_helpers():

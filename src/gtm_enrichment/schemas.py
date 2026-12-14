@@ -57,7 +57,7 @@ class GoldenRecord(BaseModel):
     domain: str
     lead_email: Optional[str] = None
     is_free_email_provider: bool = False
-    domain_reachable: bool = False
+    domain_reachable: Optional[bool] = None
     company_name: ProvenanceField[str] = Field(default_factory=ProvenanceField)
     description: ProvenanceField[str] = Field(default_factory=ProvenanceField)
     industry: ProvenanceField[str] = Field(default_factory=ProvenanceField)
