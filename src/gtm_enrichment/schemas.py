@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Generic, Optional, TypeVar
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 T = TypeVar("T")
 
@@ -50,6 +50,8 @@ class GoldenRecord(BaseModel):
     """Canonical CRM-ready account record with zero-hallucination provenance."""
 
     domain: str
+    lead_email: Optional[str] = None
+    is_free_email_provider: bool = False
     domain_reachable: bool = False
     company_name: ProvenanceField[str] = Field(default_factory=ProvenanceField)
     description: ProvenanceField[str] = Field(default_factory=ProvenanceField)
@@ -64,6 +66,8 @@ class TelemetryMetrics(BaseModel):
     """Unit economics & performance telemetry per enrichment run."""
 
     latency_ms: float = 0.0
+    sla_met: bool = True
+    timed_out_early: bool = False
     tiers_executed: list[EnrichmentTier] = Field(default_factory=list)
     cache_hit: bool = False
     llm_provider: str = "none"
@@ -76,24 +80,57 @@ class TelemetryMetrics(BaseModel):
 class EnrichRequest(BaseModel):
     """Input payload for synchronous /enrich and async /tasks."""
 
-    domain: str = Field(..., description="Company root domain, e.g. 'nebius.com'")
+    domain: Optional[str] = Field(
+        default=None, description="Company root domain, e.g. 'nebius.com'"
+    )
+    email: Optional[str] = Field(
+        default=None,
+        description="Inbound lead email, e.g. 'jane@nebius.com' (auto-extracts domain)",
+    )
     company_name: Optional[str] = Field(
         default=None, description="Optional company name hint"
     )
     mode: EnrichmentMode = Field(
-        default=EnrichmentMode.DEEP,
-        description="'fast' runs Tier 1 only; 'deep' runs full waterfall",
+        default=EnrichmentMode.FAST,
+        description="'fast' runs Tier 1 within latency_budget_ms; 'deep' runs full waterfall",
+    )
+    latency_budget_ms: int = Field(
+        default=2000,
+        ge=100,
+        le=30000,
+        description="Hard SLA latency budget in milliseconds for inbound routing",
     )
     bypass_cache: bool = False
 
     @field_validator("domain")
     @classmethod
-    def normalize_domain(cls, v: str) -> str:
+    def normalize_domain(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
         cleaned = v.strip().lower()
         for prefix in ("https://", "http://", "www."):
             if cleaned.startswith(prefix):
                 cleaned = cleaned[len(prefix):]
-        return cleaned.split("/")[0].strip()
+        cleaned = cleaned.split("/")[0].strip()
+        return cleaned or None
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().lower()
+        if "@" not in cleaned:
+            raise ValueError("Invalid email format")
+        return cleaned
+
+    @model_validator(mode="after")
+    def ensure_domain_from_email(self) -> "EnrichRequest":
+        if not self.domain and self.email:
+            self.domain = self.email.split("@", 1)[1].strip()
+        if not self.domain:
+            raise ValueError("Either 'domain' or 'email' must be provided")
+        return self
 
 
 class EnrichResponse(BaseModel):

@@ -1,0 +1,130 @@
+[
+  {
+    "id": "nebius",
+    "email": "infra@nebius.com",
+    "domain": "nebius.com",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["nebius"]
+  },
+  {
+    "id": "together",
+    "email": "founder@together.ai",
+    "domain": "together.ai",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["together"]
+  },
+  {
+    "id": "modal",
+    "email": "eng@modal.com",
+    "domain": "modal.com",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["modal"]
+  },
+  {
+    "id": "replicate",
+    "email": "ml@replicate.com",
+    "domain": "replicate.com",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["replicate"]
+  },
+  {
+    "id": "groq",
+    "email": "ai@groq.com",
+    "domain": "groq.com",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["groq"]
+  },
+  {
+    "id": "fireworks",
+    "email": "team@fireworks.ai",
+    "domain": "fireworks.ai",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["fireworks"]
+  },
+  {
+    "id": "baseten",
+    "email": "ops@baseten.co",
+    "domain": "baseten.co",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["baseten"]
+  },
+  {
+    "id": "runpod",
+    "email": "gpu@runpod.io",
+    "domain": "runpod.io",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["runpod"]
+  },
+  {
+    "id": "anyscale",
+    "email": "ray@anyscale.com",
+    "domain": "anyscale.com",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["anyscale"]
+  },
+  {
+    "id": "lambda",
+    "email": "compute@lambdalabs.com",
+    "domain": "lambdalabs.com",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["lambda"]
+  },
+  {
+    "id": "stripe",
+    "email": "payments@stripe.com",
+    "domain": "stripe.com",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["stripe"]
+  },
+  {
+    "id": "vercel",
+    "email": "dev@vercel.com",
+    "domain": "vercel.com",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["vercel"]
+  },
+  {
+    "id": "linear",
+    "email": "pm@linear.app",
+    "domain": "linear.app",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["linear"]
+  },
+  {
+    "id": "supabase",
+    "email": "db@supabase.com",
+    "domain": "supabase.com",
+    "expected_reachable": true,
+    "expected_free_email": false,
+    "expected_company_keywords": ["supabase"]
+  },
+  {
+    "id": "consumer_gmail",
+    "email": "alex.dev@gmail.com",
+    "domain": "gmail.com",
+    "expected_reachable": true,
+    "expected_free_email": true,
+    "expected_company_keywords": []
+  },
+  {
+    "id": "dead_domain",
+    "email": "ghost@nonexistent-startup-9999.invalid",
+    "domain": "nonexistent-startup-9999.invalid",
+    "expected_reachable": false,
+    "expected_free_email": false,
+    "expected_company_keywords": []
+  }
+]

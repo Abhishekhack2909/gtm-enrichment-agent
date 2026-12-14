@@ -13,6 +13,25 @@ from bs4 import BeautifulSoup
 
 from gtm_enrichment.schemas import EnrichmentTier, GoldenRecord, ProvenanceField
 
+FREE_EMAIL_DOMAINS = frozenset({
+    "gmail.com",
+    "googlemail.com",
+    "yahoo.com",
+    "outlook.com",
+    "hotmail.com",
+    "live.com",
+    "icloud.com",
+    "me.com",
+    "aol.com",
+    "proton.me",
+    "protonmail.com",
+})
+
+
+def is_free_email_domain(domain: str) -> bool:
+    return domain.lower() in FREE_EMAIL_DOMAINS
+
+
 GPU_KEYWORDS = [
     "h100",
     "h200",
@@ -120,28 +139,21 @@ async def _fetch_page(
 async def run_tier1(
     domain: str,
     company_name_hint: Optional[str] = None,
-    timeout: float = 8.0,
+    lead_email: Optional[str] = None,
+    timeout: float = 2.0,
 ) -> Tier1Result:
-    """Run deterministic DNS/MX checks and direct website scraping."""
-    record = GoldenRecord(domain=domain)
+    """Run deterministic DNS/MX checks and direct website scraping in parallel."""
+    record = GoldenRecord(domain=domain, lead_email=lead_email)
 
-    reachable, mx_provider = await asyncio.to_thread(lookup_mx_sync, domain)
-    record.domain_reachable = reachable
-    if mx_provider:
-        record.infra_signals.mx_provider = ProvenanceField(
-            value=mx_provider,
-            confidence=0.98,
-            source_url=f"dns://{domain}#MX",
-            evidence_snippet=f"MX record resolved to {mx_provider}",
-            tier=EnrichmentTier.TIER_1_DETERMINISTIC,
-        )
-
-    if not reachable:
+    # Sub-millisecond fast-path for consumer/free email domains
+    if is_free_email_domain(domain):
+        record.is_free_email_provider = True
+        record.domain_reachable = True
         record.company_name = ProvenanceField(
-            value=company_name_hint,
-            confidence=0.5 if company_name_hint else 0.0,
+            value=None,
+            confidence=0.0,
             tier=EnrichmentTier.ABSTAINED,
-            abstention_reason="Domain DNS did not resolve",
+            abstention_reason="Free consumer email domain; skipped corporate scraping",
         )
         return Tier1Result(record=record)
 
@@ -153,14 +165,55 @@ async def run_tier1(
         f"{base_url}/careers",
     ]
 
+    headers = {"User-Agent": "Mozilla/5.0 (compatible; GTM-Enrichment-Agent/0.1)"}
+    per_req_timeout = min(timeout, 1.2)
+
+    async def _fetch_all() -> list[tuple[str, Optional[str], dict[str, str]]]:
+        async with httpx.AsyncClient(
+            timeout=per_req_timeout, headers=headers
+        ) as client:
+            tasks = [asyncio.create_task(_fetch_page(client, u)) for u in candidate_urls]
+            done, pending = await asyncio.wait(tasks, timeout=per_req_timeout + 0.15)
+            for p in pending:
+                p.cancel()
+            out: list[tuple[str, Optional[str], dict[str, str]]] = []
+            for t in tasks:
+                if t in done and not t.cancelled():
+                    try:
+                        out.append(t.result())
+                    except Exception:
+                        out.append(("", None, {}))
+                else:
+                    out.append(("", None, {}))
+            return out
+
+    # Run DNS/MX and HTTP fetches concurrently to minimize inbound latency
+    (reachable, mx_provider), results = await asyncio.gather(
+        asyncio.to_thread(lookup_mx_sync, domain),
+        _fetch_all(),
+    )
+
+    record.domain_reachable = reachable
+    if mx_provider:
+        record.infra_signals.mx_provider = ProvenanceField(
+            value=mx_provider,
+            confidence=0.98,
+            source_url=f"dns://{domain}#MX",
+            evidence_snippet=f"MX record resolved to {mx_provider}",
+            tier=EnrichmentTier.TIER_1_DETERMINISTIC,
+        )
+
+    if not reachable and not any(text for _, text, _ in results):
+        record.company_name = ProvenanceField(
+            value=company_name_hint,
+            confidence=0.5 if company_name_hint else 0.0,
+            tier=EnrichmentTier.ABSTAINED,
+            abstention_reason="Domain DNS did not resolve",
+        )
+        return Tier1Result(record=record)
+
     fetched_pages: dict[str, str] = {}
     homepage_meta: dict[str, str] = {}
-
-    headers = {"User-Agent": "Mozilla/5.0 (compatible; GTM-Enrichment-Agent/0.1)"}
-    async with httpx.AsyncClient(timeout=timeout, headers=headers) as client:
-        results = await asyncio.gather(
-            *(_fetch_page(client, u) for u in candidate_urls)
-        )
 
     for idx, (final_url, text, meta) in enumerate(results):
         if text:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Optional
 
@@ -63,6 +64,7 @@ class EnrichmentOrchestrator:
         )
         self.total_requests = 0
         self.cache_hits = 0
+        self.sla_passes = 0
         self.total_cost_usd = 0.0
         self.total_latency_ms = 0.0
 
@@ -71,6 +73,11 @@ class EnrichmentOrchestrator:
             round(self.cache_hits / self.total_requests, 4)
             if self.total_requests
             else 0.0
+        )
+        sla_rate = (
+            round(self.sla_passes / self.total_requests, 4)
+            if self.total_requests
+            else 1.0
         )
         avg_latency = (
             round(self.total_latency_ms / self.total_requests, 2)
@@ -81,6 +88,7 @@ class EnrichmentOrchestrator:
             "total_requests": self.total_requests,
             "cache_hits": self.cache_hits,
             "cache_hit_rate": hit_rate,
+            "sla_pass_rate": sla_rate,
             "avg_latency_ms": avg_latency,
             "total_estimated_cost_usd": round(self.total_cost_usd, 6),
             "cache_storage": self.cache.stats(),
@@ -89,18 +97,25 @@ class EnrichmentOrchestrator:
     async def enrich(self, req: EnrichRequest, task_id: str) -> EnrichResponse:
         start = time.perf_counter()
         self.total_requests += 1
+        assert req.domain is not None
 
         if not req.bypass_cache:
             cached = self.cache.get(req.domain, req.mode)
             if cached is not None:
+                if req.email and not cached.lead_email:
+                    cached = cached.model_copy(update={"lead_email": req.email})
                 self.cache_hits += 1
                 latency = round((time.perf_counter() - start) * 1000, 2)
+                sla_met = latency <= req.latency_budget_ms
+                if sla_met:
+                    self.sla_passes += 1
                 self.total_latency_ms += latency
                 return EnrichResponse(
                     task_id=task_id,
                     record=cached,
                     telemetry=TelemetryMetrics(
                         latency_ms=latency,
+                        sla_met=sla_met,
                         tiers_executed=[EnrichmentTier.CACHE],
                         cache_hit=True,
                         llm_provider="none",
@@ -108,62 +123,93 @@ class EnrichmentOrchestrator:
                     ),
                 )
 
-        tiers_executed: list[EnrichmentTier] = []
-
-        # Tier 1: Deterministic DNS/MX + direct website scrape
-        t1 = await run_tier1(
-            domain=req.domain,
-            company_name_hint=req.company_name,
-            timeout=self.settings.http_timeout_seconds,
-        )
-        tiers_executed.append(EnrichmentTier.TIER_1_DETERMINISTIC)
-        record = t1.record
-
+        budget_s = req.latency_budget_ms / 1000.0
         telemetry = TelemetryMetrics(
-            tiers_executed=tiers_executed,
             llm_provider=self.settings.active_llm_provider,
         )
 
-        # Early stop if domain unreachable or FAST mode requested
+        # Tier 1: Deterministic DNS/MX + direct website scrape under SLA budget
+        try:
+            t1 = await asyncio.wait_for(
+                run_tier1(
+                    domain=req.domain,
+                    company_name_hint=req.company_name,
+                    lead_email=req.email,
+                    timeout=min(self.settings.http_timeout_seconds, budget_s),
+                ),
+                timeout=budget_s,
+            )
+            telemetry.tiers_executed.append(EnrichmentTier.TIER_1_DETERMINISTIC)
+            record = t1.record
+            fetched_pages = t1.fetched_pages
+        except asyncio.TimeoutError:
+            telemetry.timed_out_early = True
+            telemetry.latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            telemetry.sla_met = False
+            self.total_latency_ms += telemetry.latency_ms
+            return EnrichResponse(
+                task_id=task_id,
+                record=GoldenRecord(domain=req.domain, lead_email=req.email),
+                telemetry=telemetry,
+            )
+
+        # Early stop on free email, unreachable domain, FAST mode, or full confidence
         missing = _missing_fields(record, self.settings.confidence_threshold)
         if (
-            not record.domain_reachable
+            record.is_free_email_provider
+            or not record.domain_reachable
             or req.mode == EnrichmentMode.FAST
             or not missing
         ):
             telemetry.latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            telemetry.sla_met = telemetry.latency_ms <= req.latency_budget_ms
+            if telemetry.sla_met:
+                self.sla_passes += 1
             self.total_latency_ms += telemetry.latency_ms
             self.cache.set(req.domain, req.mode, record)
             return EnrichResponse(task_id=task_id, record=record, telemetry=telemetry)
 
-        # Tier 2: Targeted web search for unresolved fields
-        snippets = await run_tier2_search(
-            domain=req.domain,
-            company_name=record.company_name.value or req.company_name,
-            missing_fields=missing,
-            settings=self.settings,
-        )
-        if snippets:
-            tiers_executed.append(EnrichmentTier.TIER_2_WEB_RESEARCH)
+        # Remaining budget for Tier 2 + Tier 3 in DEEP mode
+        remaining_s = max(0.1, budget_s - (time.perf_counter() - start))
+        try:
+            snippets = await asyncio.wait_for(
+                run_tier2_search(
+                    domain=req.domain,
+                    company_name=record.company_name.value or req.company_name,
+                    missing_fields=missing,
+                    settings=self.settings,
+                ),
+                timeout=remaining_s,
+            )
+            if snippets:
+                telemetry.tiers_executed.append(EnrichmentTier.TIER_2_WEB_RESEARCH)
 
-        # Tier 3: Nebius Token Factory structured extraction + grounding gate
-        usage = await run_tier3_llm(
-            record=record,
-            fetched_pages=t1.fetched_pages,
-            snippets=snippets,
-            missing_fields=missing,
-            settings=self.settings,
-        )
-        if usage.prompt_tokens > 0 or usage.completion_tokens > 0:
-            tiers_executed.append(EnrichmentTier.TIER_3_LLM_EXTRACTION)
+            remaining_s = max(0.1, budget_s - (time.perf_counter() - start))
+            usage = await asyncio.wait_for(
+                run_tier3_llm(
+                    record=record,
+                    fetched_pages=fetched_pages,
+                    snippets=snippets,
+                    missing_fields=missing,
+                    settings=self.settings,
+                ),
+                timeout=remaining_s,
+            )
+            if usage.prompt_tokens > 0 or usage.completion_tokens > 0:
+                telemetry.tiers_executed.append(EnrichmentTier.TIER_3_LLM_EXTRACTION)
 
-        telemetry.llm_provider = usage.provider
-        telemetry.llm_model = usage.model
-        telemetry.prompt_tokens = usage.prompt_tokens
-        telemetry.completion_tokens = usage.completion_tokens
-        telemetry.estimated_cost_usd = usage.estimated_cost_usd
+            telemetry.llm_provider = usage.provider
+            telemetry.llm_model = usage.model
+            telemetry.prompt_tokens = usage.prompt_tokens
+            telemetry.completion_tokens = usage.completion_tokens
+            telemetry.estimated_cost_usd = usage.estimated_cost_usd
+        except asyncio.TimeoutError:
+            telemetry.timed_out_early = True
+
         telemetry.latency_ms = round((time.perf_counter() - start) * 1000, 2)
-
+        telemetry.sla_met = telemetry.latency_ms <= req.latency_budget_ms
+        if telemetry.sla_met:
+            self.sla_passes += 1
         self.total_cost_usd += telemetry.estimated_cost_usd
         self.total_latency_ms += telemetry.latency_ms
         self.cache.set(req.domain, req.mode, record)

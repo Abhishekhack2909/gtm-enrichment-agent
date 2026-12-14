@@ -43,8 +43,8 @@ def test_grounding_gate_rejects_unverified_url():
     assert "grounding gate" in (record.funding_stage.abstention_reason or "").lower()
 
 
-async def test_unreachable_domain_stops_at_tier1():
-    orch = EnrichmentOrchestrator(settings=Settings())
+async def test_unreachable_domain_stops_at_tier1(tmp_path):
+    orch = EnrichmentOrchestrator(settings=Settings(cache_db_path=str(tmp_path / "p2a.db")))
     with (
         patch(
             "gtm_enrichment.orchestrator.run_tier1",
@@ -68,8 +68,8 @@ async def test_unreachable_domain_stops_at_tier1():
     mock_t3.assert_not_called()
 
 
-async def test_fast_mode_stops_at_tier1():
-    orch = EnrichmentOrchestrator(settings=Settings())
+async def test_fast_mode_stops_at_tier1(tmp_path):
+    orch = EnrichmentOrchestrator(settings=Settings(cache_db_path=str(tmp_path / "p2b.db")))
     with (
         patch(
             "gtm_enrichment.orchestrator.run_tier1",
