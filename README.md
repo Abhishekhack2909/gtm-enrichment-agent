@@ -24,7 +24,7 @@ flowchart LR
 ### Key Design Decisions
 - **A2A JSON-RPC 2.0 + REST Interface:** Exposes `GET /.well-known/agent.json` (discovery card), `POST /a2a` (JSON-RPC 2.0 `tasks/send` and `tasks/get` returning A2A `Task` + `Artifact` payloads), `POST /enrich` (sync REST fast-path), `POST /tasks` + `GET /tasks/{task_id}` (async REST), and `GET /metrics` (SLA pass rate, cache hit rate, cost).
 - **Hard `latency_budget_ms` SLA:** Uses `asyncio.wait` partial-gather inside Tier 1 and `asyncio.wait_for` budget guards in the orchestrator—if a secondary page (`/careers`, `/pricing`) hangs, whatever resolved in time is preserved and returned gracefully.
-- **Zero-Hallucination Grounding Gate:** Tier 3 LLM extractions (via Nebius Token Factory) are rejected if `source_url` is not in the retrieved URL set or lacks an `evidence_snippet`.
+- **Zero-Hallucination Grounding Gate:** Tier 3 LLM extractions (Nebius Token Factory / Groq / Gemini / OpenAI) are rejected if `source_url` is not in the retrieved URL set or `evidence_snippet` fails verbatim verification against the source text.
 - **Unit Economics:** Tier 1 (DNS/MX + HTML metadata) and SQLite cache hits cost **`$0.00`**.
 
 ---
@@ -35,10 +35,11 @@ Run via `uv run python -m evals.run_evals` (`mode=fast`, `latency_budget_ms=2000
 
 | Metric | Result |
 |---|---|
-| **SLA Pass Rate (`<= 2000ms`)** | **100.0%** |
-| **p50 Latency** | **1087.17 ms** |
-| **p95 / p99 Latency** | **1374.72 ms** |
-| **Triage Accuracy (Reachability + Free Email)** | **100.0%** |
+| **SLA Pass Rate (`<= 2000ms`)** | **93.8%** |
+| **p50 Latency** | **1298.12 ms** |
+| **p95 / p99 Latency** | **2010.71 ms** |
+| **Triage Accuracy (Reachability + Free Email)** | **93.8%** |
+| **Company Name Accuracy (`fast` mode)** | **62.5%** |
 | **Provenance Grounding Rate** | **100.0%** |
 | **Avg Cost / Record** | **$0.00** |
 
@@ -60,11 +61,17 @@ cp .env.example .env
 uv run uvicorn gtm_enrichment.app:app --reload
 ```
 
-### 3. Enrich an Inbound Lead
+### 3. Enrich an Inbound Lead (REST or A2A JSON-RPC 2.0)
 ```bash
+# REST fast-path
 curl -X POST http://127.0.0.1:8000/enrich \
   -H "Content-Type: application/json" \
   -d '{"email": "infra@nebius.com", "mode": "fast", "latency_budget_ms": 2000}'
+
+# A2A JSON-RPC 2.0 (tasks/send)
+curl -X POST http://127.0.0.1:8000/a2a \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":"1","method":"tasks/send","params":{"message":{"role":"user","parts":[{"type":"data","data":{"email":"ops@baseten.co","mode":"fast"}}]}}}'
 ```
 
 ### 4. Inspect Agent Card & Unit Economics
