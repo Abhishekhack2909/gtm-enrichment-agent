@@ -87,3 +87,16 @@ Test count after: **37 passed** (0 failed, 0 skipped).
   - Run 1: SLA `93.8%` (`15/16`), Triage `87.5%`, Tier 1 timeouts `2/16`, Name `25.0%`, p50 `1713.01 ms`, Dead domain `119.76 ms`.
   - Run 2: SLA `87.5%` (`14/16`), Triage `75.0%`, Tier 1 timeouts `4/16`, Name `56.2%`, p50 `1716.70 ms`, Dead domain `8.40 ms`.
   - Run 3: SLA `100.0%` (`16/16`), Triage `93.8%`, Tier 1 timeouts `0/16`, Name `62.5%`, p50 `1645.82 ms`, Dead domain `9.76 ms`.
+
+---
+
+# Session 5 (`.gitattributes` + Async MX + Prioritized Homepage Fetch, `0d1340c`)
+
+Test count: **37 passed** (0 failed, 0 skipped).
+
+- **Line Endings (`.gitattributes`):** Added `* text=auto eol=lf` and renormalized LF line endings.
+- **Async MX (`src/gtm_enrichment/tiers/tier1_deterministic.py`):** Replaced `lookup_mx_sync` with `lookup_mx_async` (`dns.asyncresolver.Resolver`, `min(1.2, internal_budget_s)` lifetime).
+- **Prioritized Homepage Fetch:** Fetches `https://{domain}` ahead of `/about`, `/pricing`, `/careers` to avoid TLS/socket contention.
+- **2 Consecutive Fast-Mode Runs (`n=16`, `2000ms` SLA, `bypass_cache=True`):**
+  - Run 1: SLA `93.8%` (`15/16`), Triage `93.8%`, Tier 1 timeouts `1/16`, Name `81.2%`, p50 `1603.69 ms`, Dead domain `158.69 ms`.
+  - Run 2: SLA `100.0%` (`16/16`), Triage `100.0%`, Tier 1 timeouts `0/16`, Name `81.2%`, p50 `1606.39 ms`, Dead domain `41.12 ms`.
