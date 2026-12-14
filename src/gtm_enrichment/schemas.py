@@ -4,8 +4,13 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from enum import Enum
+import ipaddress
+import re
 from typing import Any, Generic, Optional, TypeVar
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+_HOSTNAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")
+_BLOCKED_SUFFIXES = (".local", ".internal", ".localhost", ".arpa")
 
 T = TypeVar("T")
 
@@ -75,6 +80,7 @@ class TelemetryMetrics(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     estimated_cost_usd: float = 0.0
+    llm_error: Optional[str] = None
 
 
 class EnrichRequest(BaseModel):
@@ -111,8 +117,22 @@ class EnrichRequest(BaseModel):
         for prefix in ("https://", "http://", "www."):
             if cleaned.startswith(prefix):
                 cleaned = cleaned[len(prefix):]
-        cleaned = cleaned.split("/")[0].strip()
-        return cleaned or None
+        cleaned = cleaned.split("/")[0].split("?")[0].strip()
+        if not cleaned:
+            return None
+        if "@" in cleaned or ":" in cleaned:
+            raise ValueError("Domain must not contain credentials or port")
+        if cleaned == "localhost" or any(cleaned.endswith(s) for s in _BLOCKED_SUFFIXES):
+            raise ValueError(f"Blocked internal/local domain: {cleaned}")
+        try:
+            ipaddress.ip_address(cleaned)
+            raise ValueError(f"IP addresses are not allowed as domains: {cleaned}")
+        except ValueError as exc:
+            if "IP addresses are not allowed" in str(exc):
+                raise
+        if not _HOSTNAME_RE.match(cleaned):
+            raise ValueError(f"Invalid domain hostname: {cleaned}")
+        return cleaned
 
     @field_validator("email")
     @classmethod
@@ -127,7 +147,8 @@ class EnrichRequest(BaseModel):
     @model_validator(mode="after")
     def ensure_domain_from_email(self) -> "EnrichRequest":
         if not self.domain and self.email:
-            self.domain = self.email.split("@", 1)[1].strip()
+            extracted = self.email.split("@", 1)[1].strip()
+            self.domain = self.normalize_domain(extracted)
         if not self.domain:
             raise ValueError("Either 'domain' or 'email' must be provided")
         return self
@@ -172,6 +193,6 @@ class AgentCard(BaseModel):
     name: str
     description: str
     version: str
-    protocol: str = "a2a-http-json/1.0"
+    protocol: str = "a2a-inspired-http-json/1.0"
     endpoints: dict[str, str]
     skills: list[AgentSkill]

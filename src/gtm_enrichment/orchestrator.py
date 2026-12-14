@@ -203,6 +203,7 @@ class EnrichmentOrchestrator:
             telemetry.prompt_tokens = usage.prompt_tokens
             telemetry.completion_tokens = usage.completion_tokens
             telemetry.estimated_cost_usd = usage.estimated_cost_usd
+            telemetry.llm_error = usage.error
         except asyncio.TimeoutError:
             telemetry.timed_out_early = True
 

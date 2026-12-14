@@ -53,3 +53,31 @@ async def test_latency_budget_graceful_timeout(tmp_path):
 def test_eval_percentile_and_provenance_helpers():
     assert percentile([100.0, 200.0, 300.0, 400.0], 50) == 200.0
     assert percentile([100.0, 200.0, 300.0, 400.0], 95) == 400.0
+
+
+def test_ssrf_domain_validation_blocks_internal_targets():
+    import pytest
+    from pydantic import ValidationError
+
+    for bad in ("localhost", "127.0.0.1", "169.254.169.254", "internal.local", "example.com:8080"):
+        with pytest.raises(ValidationError):
+            EnrichRequest(domain=bad)
+
+
+def test_verbatim_grounding_gate_rejects_fabricated_quote():
+    from gtm_enrichment.tiers.tier3_llm import _validate_and_apply
+    from gtm_enrichment.schemas import EnrichmentTier, GoldenRecord
+
+    rec = GoldenRecord(domain="example.com")
+    allowed = {"https://example.com/about": "we build fast gpu clouds in europe."}
+    out = {
+        "industry": {
+            "value": "AI Cloud",
+            "confidence": 0.9,
+            "source_url": "https://example.com/about",
+            "evidence_snippet": "totally fabricated quote not on page",
+        }
+    }
+    _validate_and_apply(out, allowed, rec, confidence_threshold=0.75)
+    assert rec.industry.value is None
+    assert rec.industry.tier == EnrichmentTier.ABSTAINED

@@ -16,9 +16,17 @@ class Settings(BaseSettings):
     # Nebius Token Factory (primary LLM backend)
     nebius_api_key: str = ""
     nebius_base_url: str = "https://api.tokenfactory.nebius.com/v1/"
-    nebius_model: str = "Qwen/Qwen2.5-72B-Instruct"
+    nebius_model: str = "Qwen/Qwen3-30B-A3B-Instruct-2507"
 
-    # Optional OpenAI fallback
+    # Optional Groq / Gemini / OpenAI fallbacks (OpenAI-compatible)
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "openai/gpt-oss-20b"
+
+    gemini_api_key: str = ""
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    gemini_model: str = "gemini-2.5-flash"
+
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
 
@@ -36,6 +44,10 @@ class Settings(BaseSettings):
     def active_llm_provider(self) -> str:
         if self.nebius_api_key:
             return "nebius_token_factory"
+        if self.groq_api_key:
+            return "groq"
+        if self.gemini_api_key:
+            return "gemini"
         if self.openai_api_key:
             return "openai"
         return "deterministic_only"

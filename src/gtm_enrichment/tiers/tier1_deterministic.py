@@ -109,6 +109,8 @@ def _clean_text(html: str, max_chars: int = 4000) -> tuple[str, dict[str, str]]:
         ("meta", {"name": "description"}, "description"),
         ("meta", {"property": "og:description"}, "og_description"),
         ("meta", {"property": "og:site_name"}, "og_site_name"),
+        ("meta", {"name": "application-name"}, "application_name"),
+        ("meta", {"property": "og:title"}, "og_title"),
     ]:
         tag = soup.find(tag_name, attrs=attr)
         if tag and tag.get("content"):
@@ -166,14 +168,14 @@ async def run_tier1(
     ]
 
     headers = {"User-Agent": "Mozilla/5.0 (compatible; GTM-Enrichment-Agent/0.1)"}
-    per_req_timeout = min(timeout, 1.2)
+    per_req_timeout = min(timeout, 1.55)
 
     async def _fetch_all() -> list[tuple[str, Optional[str], dict[str, str]]]:
         async with httpx.AsyncClient(
             timeout=per_req_timeout, headers=headers
         ) as client:
             tasks = [asyncio.create_task(_fetch_page(client, u)) for u in candidate_urls]
-            done, pending = await asyncio.wait(tasks, timeout=per_req_timeout + 0.15)
+            done, pending = await asyncio.wait(tasks, timeout=min(timeout, 1.65))
             for p in pending:
                 p.cancel()
             out: list[tuple[str, Optional[str], dict[str, str]]] = []
@@ -221,26 +223,49 @@ async def run_tier1(
         if idx == 0:
             homepage_meta = meta
 
-    # Company name from og:site_name or <title>
-    site_name = homepage_meta.get("og_site_name")
+    # Company name from og:site_name, application-name, title (preferring domain-stem match), or copyright
+    domain_stem = domain.split(".")[0].lower()
+    site_name = homepage_meta.get("og_site_name") or homepage_meta.get("application_name")
     if site_name:
         record.company_name = ProvenanceField(
             value=site_name,
             confidence=0.9,
             source_url=base_url,
-            evidence_snippet=f"og:site_name={site_name}",
+            evidence_snippet=f"meta site_name={site_name}",
             tier=EnrichmentTier.TIER_1_DETERMINISTIC,
         )
-    elif homepage_meta.get("title"):
-        inferred_name = re.split(r"\s*[|\-–—:]\s*", homepage_meta["title"])[0].strip()
-        if inferred_name:
+    else:
+        raw_title = homepage_meta.get("title") or homepage_meta.get("og_title") or ""
+        parts = [p.strip() for p in re.split(r"\s*[|\-–—:]\s*", raw_title) if p.strip()]
+        stem_match = next((p for p in parts if domain_stem in p.lower()), None)
+        if not stem_match:
+            og_title = homepage_meta.get("og_title") or ""
+            og_parts = [p.strip() for p in re.split(r"\s*[|\-–—:]\s*", og_title) if p.strip()]
+            stem_match = next((p for p in og_parts if domain_stem in p.lower()), None)
+        chosen = stem_match or (parts[0] if parts else None)
+        if chosen and len(chosen) <= 60:
             record.company_name = ProvenanceField(
-                value=inferred_name,
-                confidence=0.78,
+                value=chosen,
+                confidence=0.88 if stem_match else 0.72,
                 source_url=base_url,
-                evidence_snippet=f"<title>{homepage_meta['title']}</title>",
+                evidence_snippet=f"<title>{raw_title[:160]}</title>",
                 tier=EnrichmentTier.TIER_1_DETERMINISTIC,
             )
+        else:
+            home_text = fetched_pages.get(base_url, "")
+            copy_match = re.search(
+                r"(?:©|copyright)\s*(?:\d{4})?\s*([A-Z][A-Za-z0-9 .&-]{1,40})",
+                home_text,
+            )
+            if copy_match:
+                brand = copy_match.group(1).strip(" .,-")
+                record.company_name = ProvenanceField(
+                    value=brand,
+                    confidence=0.76,
+                    source_url=base_url,
+                    evidence_snippet=copy_match.group(0)[:160],
+                    tier=EnrichmentTier.TIER_1_DETERMINISTIC,
+                )
 
     # Description from meta description
     desc = homepage_meta.get("description") or homepage_meta.get("og_description")
