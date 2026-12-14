@@ -22,7 +22,7 @@ flowchart LR
 ```
 
 ### Key Design Decisions
-- **A2A-Inspired REST/HTTP+JSON Interface:** Exposes `GET /.well-known/agent.json` (discovery card), `POST /enrich` (sync inbound fast-path), `POST /tasks` + `GET /tasks/{task_id}` (async deep research), and `GET /metrics` (SLA pass rate, cache hit rate, cost). *(Note: uses an A2A-inspired REST contract rather than full JSON-RPC 2.0 `tasks/send`.)*
+- **A2A JSON-RPC 2.0 + REST Interface:** Exposes `GET /.well-known/agent.json` (discovery card), `POST /a2a` (JSON-RPC 2.0 `tasks/send` and `tasks/get` returning A2A `Task` + `Artifact` payloads), `POST /enrich` (sync REST fast-path), `POST /tasks` + `GET /tasks/{task_id}` (async REST), and `GET /metrics` (SLA pass rate, cache hit rate, cost).
 - **Hard `latency_budget_ms` SLA:** Uses `asyncio.wait` partial-gather inside Tier 1 and `asyncio.wait_for` budget guards in the orchestrator—if a secondary page (`/careers`, `/pricing`) hangs, whatever resolved in time is preserved and returned gracefully.
 - **Zero-Hallucination Grounding Gate:** Tier 3 LLM extractions (via Nebius Token Factory) are rejected if `source_url` is not in the retrieved URL set or lacks an `evidence_snippet`.
 - **Unit Economics:** Tier 1 (DNS/MX + HTML metadata) and SQLite cache hits cost **`$0.00`**.

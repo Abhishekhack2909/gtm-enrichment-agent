@@ -193,6 +193,6 @@ class AgentCard(BaseModel):
     name: str
     description: str
     version: str
-    protocol: str = "a2a-inspired-http-json/1.0"
+    protocol: str = "a2a-jsonrpc/2.0"
     endpoints: dict[str, str]
     skills: list[AgentSkill]

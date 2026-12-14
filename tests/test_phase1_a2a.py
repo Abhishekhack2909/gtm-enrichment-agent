@@ -29,7 +29,8 @@ def test_agent_card_and_health():
     assert card.status_code == 200
     body = card.json()
     assert body["name"] == "gtm-data-enrichment-agent"
-    assert body["protocol"] == "a2a-inspired-http-json/1.0"
+    assert body["protocol"] == "a2a-jsonrpc/2.0"
+    assert body["endpoints"]["a2a_jsonrpc"] == "/a2a"
     assert len(body["skills"]) == 1
 
 
