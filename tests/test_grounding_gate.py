@@ -221,3 +221,49 @@ async def test_orchestrator_never_returns_ungrounded_tier3_field(tmp_path):
             assert f.evidence_snippet
     assert rec.industry.value == "AI cloud"
     assert rec.hq_location.value is None
+
+
+def test_hq_location_rejects_distributed_team_sentence():
+    rec = GoldenRecord(domain="linear.app")
+    allowed = {
+        "https://linear.app/about": "our team is distributed across north america and europe."
+    }
+    _validate_and_apply(
+        {
+            "hq_location": {
+                "value": "North America and Europe",
+                "confidence": 0.9,
+                "source_url": "https://linear.app/about",
+                "evidence_snippet": "Our team is distributed across North America and Europe",
+            }
+        },
+        allowed,
+        rec,
+        confidence_threshold=0.75,
+    )
+    assert rec.hq_location.value is None
+    assert rec.hq_location.tier == EnrichmentTier.ABSTAINED
+    assert rec.hq_location.abstention_reason == "Rejected by grounding gate: value not supported by evidence"
+
+
+def test_whole_word_token_matching_rejects_substring_only():
+    rec = GoldenRecord(domain="example.com")
+    allowed = {
+        "https://example.com/about": "we manufacture ergonomic wooden chairs in berlin."
+    }
+    _validate_and_apply(
+        {
+            "industry": {
+                "value": "chair",
+                "confidence": 0.9,
+                "source_url": "https://example.com/about",
+                "evidence_snippet": "we manufacture ergonomic wooden chairs in berlin.",
+            }
+        },
+        allowed,
+        rec,
+        confidence_threshold=0.75,
+    )
+    # "chair" != "chairs" under exact whole-word token match
+    assert rec.industry.value is None
+    assert rec.industry.tier == EnrichmentTier.ABSTAINED

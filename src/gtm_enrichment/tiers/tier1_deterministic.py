@@ -6,12 +6,13 @@ import asyncio
 import ipaddress
 import os
 import re
-import socket
 import time
 from dataclasses import dataclass, field
 from typing import Any, Optional
 from urllib.parse import urljoin, urlparse
 
+import dns.asyncresolver
+import dns.exception
 import dns.resolver
 import httpx
 from bs4 import BeautifulSoup
@@ -91,35 +92,44 @@ def _is_disallowed_ip(ip_str: str) -> bool:
     )
 
 
-def check_host_safety(hostname: str) -> tuple[bool, bool]:
-    """Return (is_safe_to_fetch, is_ssrf_blocked).
+async def check_host_safety_async(
+    hostname: str, lifetime: float = 1.0
+) -> tuple[bool, bool, bool]:
+    """Resolve A/AAAA via dnspython asyncresolver with explicit lifetime.
 
-    Distinguishes DNS resolution errors (False, False) from resolved
-    private/loopback/link-local/reserved IPs (False, True).
+    Returns (is_safe_to_fetch, is_ssrf_blocked, is_timeout).
     """
-    try:
-        infos = socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
-    except OSError:
-        return False, False
-    if not infos:
-        return False, False
-    for info in infos:
-        ip_str = info[4][0]
+    resolver = dns.asyncresolver.Resolver()
+    resolver.lifetime = lifetime
+
+    async def _query(rdtype: str) -> tuple[list[str], bool, bool]:
+        try:
+            ans = await resolver.resolve(hostname, rdtype)
+            return [r.address for r in ans], False, False
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer, dns.resolver.NoNameservers):
+            return [], False, False
+        except dns.exception.Timeout:
+            return [], False, True
+        except Exception:
+            return [], False, False
+
+    (a_ips, _, a_to), (aaaa_ips, _, aaaa_to) = await asyncio.gather(
+        _query("A"), _query("AAAA")
+    )
+    ips = a_ips + aaaa_ips
+    if not ips:
+        return False, False, (a_to or aaaa_to)
+
+    for ip_str in ips:
         try:
             if _is_disallowed_ip(ip_str):
-                return False, True
+                return False, True, False
         except ValueError:
-            return False, True
-    return True, False
+            return False, True, False
+    return True, False, False
 
 
-def resolve_and_check_host(hostname: str) -> bool:
-    """Return True iff hostname resolves and ALL resolved IPs are public/safe."""
-    safe, _ = check_host_safety(hostname)
-    return safe
-
-
-def _validate_redirect_url(raw_url: str) -> tuple[Optional[str], bool]:
+async def _validate_redirect_url_async(raw_url: str) -> tuple[Optional[str], bool]:
     """Validate redirect target scheme, hostname, and resolved IP."""
     parsed = urlparse(raw_url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -130,7 +140,7 @@ def _validate_redirect_url(raw_url: str) -> tuple[Optional[str], bool]:
         EnrichRequest.normalize_domain(parsed.hostname)
     except ValueError:
         return None, True
-    safe, ssrf_blocked = check_host_safety(parsed.hostname)
+    safe, ssrf_blocked, _ = await check_host_safety_async(parsed.hostname, lifetime=1.0)
     if not safe:
         return None, ssrf_blocked
     return raw_url, False
@@ -224,7 +234,7 @@ async def _fetch_page(
             if not parsed.hostname:
                 return current_url, None, {}, True
             if hop == 0 and not (prechecked_host and parsed.hostname == prechecked_host):
-                safe, ssrf_blocked = await asyncio.to_thread(check_host_safety, parsed.hostname)
+                safe, ssrf_blocked, _ = await check_host_safety_async(parsed.hostname, lifetime=1.0)
                 if not safe:
                     return current_url, None, {}, ssrf_blocked
 
@@ -237,7 +247,7 @@ async def _fetch_page(
                 if not location:
                     return current_url, None, {}, False
                 next_url = urljoin(current_url, location)
-                valid_next, ssrf_blocked = await asyncio.to_thread(_validate_redirect_url, next_url)
+                valid_next, ssrf_blocked = await _validate_redirect_url_async(next_url)
                 if not valid_next:
                     return next_url, None, {}, ssrf_blocked
                 current_url = valid_next
@@ -289,9 +299,11 @@ async def run_tier1(
             timing["total_ms"] = round((time.perf_counter() - t_total) * 1000, 1)
         return Tier1Result(record=record, timing=timing if debug_timing else {})
 
-    # Resolve hostname ONCE per request: reuse for SSRF check, NXDOMAIN fast-exit, and hop 0
+    # Resolve hostname ONCE per request via dnspython asyncresolver (explicit 1.0s lifetime)
     t_dns = time.perf_counter()
-    host_safe, ssrf_blocked = await asyncio.to_thread(check_host_safety, domain)
+    host_safe, ssrf_blocked, dns_timed_out = await check_host_safety_async(
+        domain, lifetime=min(1.0, timeout * 0.5)
+    )
     dns_elapsed = round((time.perf_counter() - t_dns) * 1000, 1)
     timing["dns_ms"] = dns_elapsed
     timing["ssrf_ms"] = 0.0  # Validated on the single resolution above
@@ -302,13 +314,13 @@ async def run_tier1(
         return Tier1Result(record=record, ssrf_blocked=True, timing=timing if debug_timing else {})
 
     if not host_safe:
-        # Definite DNS resolution failure (NXDOMAIN / no address): return immediately
-        record.domain_reachable = False
+        # Timeout -> unknown (None); definite NXDOMAIN / no address -> False
+        record.domain_reachable = None if dns_timed_out else False
         record.company_name = ProvenanceField(
             value=company_name_hint,
             confidence=0.5 if company_name_hint else 0.0,
             tier=EnrichmentTier.ABSTAINED,
-            abstention_reason="Domain DNS did not resolve",
+            abstention_reason="DNS resolution timed out" if dns_timed_out else "Domain DNS did not resolve",
         )
         timing["total_ms"] = round((time.perf_counter() - t_total) * 1000, 1)
         return Tier1Result(record=record, timing=timing if debug_timing else {})

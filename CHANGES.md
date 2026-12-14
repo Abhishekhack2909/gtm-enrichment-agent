@@ -70,3 +70,20 @@ Test count after: **34 passed** (0 failed, 0 skipped).
 
 ## Task 6 & 7 — Docs & Commit
 - **What changed:** Updated `README.md` and `CHANGES.md` to match Session 3's measured numbers and Known Limitations.
+
+---
+
+# Session 4 (Async DNS + Grounding Tightening + 3-Run Fast-Mode Spread)
+
+Test count before: **34 passed**.
+Test count after: **37 passed** (0 failed, 0 skipped).
+
+- **Grounding Gate (`src/gtm_enrichment/tiers/tier3_llm.py`, `tests/test_grounding_gate.py`):**
+  - Tightened `hq_location` to reject distributed-team phrasing (`"distributed"`, `"remote"`, `"across"`, `"team is"`) unless an explicit HQ indicator (`"headquarter"`, `"hq"`, `"based in"`, `"located in"`) is present.
+  - Switched string value token matching to exact whole-word membership (`t in ev_token_set`), removing substring `t in ev_norm`.
+- **Async DNS (`src/gtm_enrichment/tiers/tier1_deterministic.py`, `tests/test_ssrf.py`):**
+  - Replaced un-cancellable `socket.getaddrinfo` in worker threads with `dns.asyncresolver.Resolver()` (`1.0s` explicit lifetime) so stalled DNS returns `domain_reachable=None` (`unknown`) cleanly without blocking the `2000ms` budget.
+- **3 Consecutive Fast-Mode Runs (`n=16`, `2000ms` SLA, `bypass_cache=True`):**
+  - Run 1: SLA `93.8%` (`15/16`), Triage `87.5%`, Tier 1 timeouts `2/16`, Name `25.0%`, p50 `1713.01 ms`, Dead domain `119.76 ms`.
+  - Run 2: SLA `87.5%` (`14/16`), Triage `75.0%`, Tier 1 timeouts `4/16`, Name `56.2%`, p50 `1716.70 ms`, Dead domain `8.40 ms`.
+  - Run 3: SLA `100.0%` (`16/16`), Triage `93.8%`, Tier 1 timeouts `0/16`, Name `62.5%`, p50 `1645.82 ms`, Dead domain `9.76 ms`.

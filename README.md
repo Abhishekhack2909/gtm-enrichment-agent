@@ -32,21 +32,23 @@ flowchart LR
 ## Live Benchmark Results
 
 ### Fast mode (Tier 1 only, deterministic)
-Run via `uv run python -m evals.run_evals` (`n = 16`, `mode=fast`, `latency_budget_ms=2000`, `bypass_cache=True`):
+Run via `uv run python -m evals.run_evals` (`n = 16`, `mode=fast`, `latency_budget_ms=2000`, `bypass_cache=True`).
 
-| Metric | Result |
-|---|---|
-| **Sample Size (`n`)** | **16** |
-| **SLA Pass Rate (`<= 2000ms`)** | **100.0%** |
-| **p50 Latency** | **1343.51 ms** |
-| **p95 / p99 Latency** | **1729.9 ms** *(unstable at `n < 100`)* |
-| **Triage Accuracy (Reachability + Free Email)** | **100.0%** |
-| **Timed out in Tier 1 (reachability unknown)** | **0/16** |
-| **Hit Tier 2/3 budget (partial result)** | **0/16** |
-| **Company Name Accuracy (`fast` mode)** | **81.2%** |
-| **Provenance Grounding (Tier 1)** | **100.0%** *(every non-null field has `source_url` + `evidence_snippet`)* |
+Across **3 consecutive runs** on the same network (`dns.asyncresolver`, `1.0s` DNS lifetime):
 
-Full per-lead breakdown is in [`evals/latest_report.md`](evals/latest_report.md).
+| Metric | 3-Run Spread | Latest Run ([`evals/latest_report.md`](evals/latest_report.md)) |
+|---|---:|---:|
+| **Sample Size (`n`)** | 16 per run | **16** |
+| **SLA Pass Rate (`<= 2000ms`)** | **87.5% – 100.0%** | **100.0%** |
+| **p50 Latency** | **1645.82 – 1716.70 ms** | **1645.82 ms** |
+| **p95 / p99 Latency** *(unstable at `n < 100`)* | **1902.36 – 2013.88 ms** | **1902.36 ms** |
+| **Triage Accuracy (Reachability + Free Email)** | **75.0% – 93.8%** | **93.8%** |
+| **Timed out in Tier 1 (reachability unknown)** | **0/16 – 4/16** | **0/16** |
+| **Dead-Domain Latency** | **8.40 – 119.76 ms** | **9.76 ms** |
+| **Company Name Accuracy (`fast` mode)** | **25.0% – 62.5%** | **62.5%** |
+| **Provenance Grounding (Tier 1)** | **100.0%** | **100.0%** |
+
+> **Honest note:** Fast-mode pass rate and company-name extraction vary with external DNS and page-fetch latency (`87.5%–100.0%` SLA pass and `25.0%–62.5%` name accuracy across 3 runs). Under a `2000ms` cold budget, slow sites frequently hit the `1.70s` HTTP cutoff before homepage HTML finishes.
 
 ### Deep mode (Tiers 1–3)
 Run via `uv run python -m evals.run_evals --mode deep` (`n = 50`, `mode=deep`, `latency_budget_ms=15000`, `bypass_cache=True`):
@@ -69,7 +71,7 @@ Full breakdown is in [`evals/deep_report.md`](evals/deep_report.md) and the 9-ro
 ---
 
 ## Known Limitations
-1. **Fast-mode SLA & name extraction limits:** Tier 1 enforces an internal `1.70s` HTTP budget to stay under the `2000ms` SLA (`100.0%` SLA pass rate at `n=16`), which can still cancel slow secondary pages or leave marketing `<title>` sites without a brand match (`81.2%` name accuracy).
+1. **Fast-mode latency & name extraction variance:** Tier 1 enforces an internal `1.70s` HTTP budget to stay under the `2000ms` SLA; across 3 runs (`n=16`), SLA pass ranged from `87.5%` to `100.0%` and deterministic company-name accuracy ranged from `25.0%` to `62.5%` because external redirects and page loads can exceed `1.70s`.
 2. **Deep-mode latency:** `mode=deep` had `p50: 4785.81 ms` and `16/50` leads hitting the `15000ms` Tier 2/3 budget (`68.0%` SLA pass); it is not designed for synchronous inbound routing.
 3. **Hiring gate allowlist:** `ai_ml_hiring` uses a deliberate phrase allowlist (`_HIRING_PHRASES`) plus AI/ML term matching to prevent marketing-copy false positives, so it will miss valid hiring phrasings not in the allowlist.
 4. **Small sample sizes:** Benchmarks use `n = 16` (fast) and `n = 50` (deep), so tail percentiles (`p95`, `p99`) are unstable.

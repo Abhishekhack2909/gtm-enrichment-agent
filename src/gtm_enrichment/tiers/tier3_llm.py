@@ -123,12 +123,17 @@ def _build_context(
     return "\n".join(blocks), allowed_sources
 
 
+_HQ_INDICATORS = ("headquarter", "hq", "based in", "located in")
+_NON_HQ_PATTERNS = ("distributed", "remote", "across", "team is")
+
+
 def _check_grounding(
     value: Any,
     source_url: Any,
     evidence: Any,
     allowed_sources: dict[str, str] | set[str],
     is_boolean_hiring: bool = False,
+    field_name: Optional[str] = None,
 ) -> Optional[str]:
     """Return None if grounded, else specific rejection reason."""
     if not isinstance(source_url, str) or source_url not in allowed_sources:
@@ -154,11 +159,17 @@ def _check_grounding(
             return "Rejected by grounding gate: hiring evidence not AI/ML-specific"
         return None
 
+    if field_name == "hq_location":
+        has_non_hq = any(p in ev_norm for p in _NON_HQ_PATTERNS)
+        has_hq = any(p in ev_norm for p in _HQ_INDICATORS)
+        if has_non_hq and not has_hq:
+            return "Rejected by grounding gate: value not supported by evidence"
+
     val_tokens = _content_tokens(str(value))
     if not val_tokens:
         return "Rejected by grounding gate: value not supported by evidence"
     ev_token_set = set(re.findall(r"[a-z0-9]+", ev_norm))
-    matched = sum(1 for t in val_tokens if t in ev_token_set or t in ev_norm)
+    matched = sum(1 for t in val_tokens if t in ev_token_set)
     if (matched / len(val_tokens)) < 0.8:
         return "Rejected by grounding gate: value not supported by evidence"
     return None
@@ -204,7 +215,9 @@ def _validate_and_apply(
         src = raw.get("source_url")
         ev = raw.get("evidence_snippet")
         conf = float(raw.get("confidence") or 0.0)
-        rejection = _check_grounding(raw["value"], src, ev, allowed_sources)
+        rejection = _check_grounding(
+            raw["value"], src, ev, allowed_sources, field_name=fname
+        )
         if rejection:
             setattr(
                 record,
