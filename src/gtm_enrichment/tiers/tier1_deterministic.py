@@ -161,20 +161,26 @@ def _classify_mx(mx_hosts: list[str]) -> str:
     return "None"
 
 
-def lookup_mx_sync(domain: str) -> tuple[bool, Optional[str]]:
-    """Resolve MX (or A) records synchronously; safe on NXDOMAIN/timeout."""
-    resolver = dns.resolver.Resolver()
-    resolver.lifetime = 3.0
+async def lookup_mx_async(
+    domain: str, lifetime: float = 1.2
+) -> tuple[Optional[bool], Optional[str]]:
+    """Resolve MX (or A) records asynchronously with explicit lifetime."""
+    resolver = dns.asyncresolver.Resolver()
+    resolver.lifetime = lifetime
     try:
-        answers = resolver.resolve(domain, "MX")
+        answers = await resolver.resolve(domain, "MX")
         hosts = sorted(str(r.exchange).rstrip(".") for r in answers)
         return True, _classify_mx(hosts)
     except (dns.resolver.NXDOMAIN, dns.resolver.NoNameservers):
         return False, None
+    except dns.exception.Timeout:
+        return None, None
     except Exception:
         try:
-            resolver.resolve(domain, "A")
+            await resolver.resolve(domain, "A")
             return True, None
+        except dns.exception.Timeout:
+            return None, None
         except Exception:
             return False, None
 
@@ -347,25 +353,33 @@ async def run_tier1(
         page_ms[idx] = round((time.perf_counter() - t0) * 1000, 1)
         return res
 
-    async def _timed_mx():
+    async def _timed_mx() -> tuple[Optional[bool], Optional[str]]:
         t0 = time.perf_counter()
-        res = await asyncio.to_thread(lookup_mx_sync, domain)
+        res = await lookup_mx_async(domain, lifetime=min(1.2, internal_budget_s))
         timing["mx_ms"] = round((time.perf_counter() - t0) * 1000, 1)
         return res
 
-    async def _fetch_all() -> list[tuple[str, Optional[str], dict[str, str], bool]]:
+    secondary_urls = candidate_urls[1:]
+
+    async def _fetch_prioritized() -> list[tuple[str, Optional[str], dict[str, str], bool]]:
         async with httpx.AsyncClient(
             timeout=per_req_timeout, headers=headers, follow_redirects=False
         ) as client:
-            tasks = [
+            # Fetch homepage first without TLS/socket contention from secondary pages
+            home_res = await _timed_fetch(client, 0, base_url)
+            rem = internal_budget_s - (time.perf_counter() - t_total)
+            if rem <= 0.15:
+                return [home_res, ("", None, {}, False), ("", None, {}, False), ("", None, {}, False)]
+
+            sec_tasks = [
                 asyncio.create_task(_timed_fetch(client, idx, u))
-                for idx, u in enumerate(candidate_urls)
+                for idx, u in enumerate(secondary_urls, start=1)
             ]
-            done, pending = await asyncio.wait(tasks, timeout=internal_budget_s)
+            done, pending = await asyncio.wait(sec_tasks, timeout=rem)
             for p in pending:
                 p.cancel()
-            out: list[tuple[str, Optional[str], dict[str, str], bool]] = []
-            for t in tasks:
+            out: list[tuple[str, Optional[str], dict[str, str], bool]] = [home_res]
+            for t in sec_tasks:
                 if t in done and not t.cancelled():
                     try:
                         out.append(t.result())
@@ -375,10 +389,10 @@ async def run_tier1(
                     out.append(("", None, {}, False))
             return out
 
-    # Run DNS/MX and HTTP fetches concurrently to minimize inbound latency
+    # Run async MX lookup and prioritized HTTP fetches concurrently
     (reachable, mx_provider), results = await asyncio.gather(
         _timed_mx(),
-        _fetch_all(),
+        _fetch_prioritized(),
     )
     timing["homepage_ms"] = page_ms[0]
     timing["secondary_ms"] = page_ms[1:]
@@ -389,7 +403,9 @@ async def run_tier1(
         record.domain_reachable = None
         return Tier1Result(record=record, ssrf_blocked=True)
 
-    record.domain_reachable = reachable
+    record.domain_reachable = (
+        True if any(text for _, text, _, _ in results) else reachable
+    )
     if mx_provider:
         record.infra_signals.mx_provider = ProvenanceField(
             value=mx_provider,

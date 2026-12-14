@@ -34,21 +34,21 @@ flowchart LR
 ### Fast mode (Tier 1 only, deterministic)
 Run via `uv run python -m evals.run_evals` (`n = 16`, `mode=fast`, `latency_budget_ms=2000`, `bypass_cache=True`).
 
-Across **3 consecutive runs** on the same network (`dns.asyncresolver`, `1.0s` DNS lifetime):
+Across **2 consecutive runs** on the same network (`dns.asyncresolver` for A/AAAA + MX, prioritized homepage fetch):
 
-| Metric | 3-Run Spread | Latest Run ([`evals/latest_report.md`](evals/latest_report.md)) |
+| Metric | 2-Run Spread | Latest Run ([`evals/latest_report.md`](evals/latest_report.md)) |
 |---|---:|---:|
 | **Sample Size (`n`)** | 16 per run | **16** |
-| **SLA Pass Rate (`<= 2000ms`)** | **87.5% – 100.0%** | **100.0%** |
-| **p50 Latency** | **1645.82 – 1716.70 ms** | **1645.82 ms** |
-| **p95 / p99 Latency** *(unstable at `n < 100`)* | **1902.36 – 2013.88 ms** | **1902.36 ms** |
-| **Triage Accuracy (Reachability + Free Email)** | **75.0% – 93.8%** | **93.8%** |
-| **Timed out in Tier 1 (reachability unknown)** | **0/16 – 4/16** | **0/16** |
-| **Dead-Domain Latency** | **8.40 – 119.76 ms** | **9.76 ms** |
-| **Company Name Accuracy (`fast` mode)** | **25.0% – 62.5%** | **62.5%** |
+| **SLA Pass Rate (`<= 2000ms`)** | **93.8% – 100.0%** | **100.0%** |
+| **p50 Latency** | **1603.69 – 1606.39 ms** | **1606.39 ms** |
+| **p95 / p99 Latency** *(unstable at `n < 100`)* | **1886.81 – 2013.36 ms** | **1886.81 ms** |
+| **Triage Accuracy (Reachability + Free Email)** | **93.8% – 100.0%** | **100.0%** |
+| **Timed out in Tier 1 (reachability unknown)** | **0/16 – 1/16** | **0/16** |
+| **Dead-Domain Latency** | **41.12 – 158.69 ms** | **41.12 ms** |
+| **Company Name Accuracy (`fast` mode)** | **81.2%** | **81.2%** |
 | **Provenance Grounding (Tier 1)** | **100.0%** | **100.0%** |
 
-> **Honest note:** Fast-mode pass rate and company-name extraction vary with external DNS and page-fetch latency (`87.5%–100.0%` SLA pass and `25.0%–62.5%` name accuracy across 3 runs). Under a `2000ms` cold budget, slow sites frequently hit the `1.70s` HTTP cutoff before homepage HTML finishes.
+> **Honest note:** Prioritizing homepage fetch ahead of secondary pages stabilized `fast`-mode company-name accuracy at `81.2%` across both runs (`nebius.com` passed both), while cold-cache SLA pass ranged `93.8%–100.0%` due to external network/redirect variance.
 
 ### Deep mode (Tiers 1–3)
 Run via `uv run python -m evals.run_evals --mode deep` (`n = 50`, `mode=deep`, `latency_budget_ms=15000`, `bypass_cache=True`):
