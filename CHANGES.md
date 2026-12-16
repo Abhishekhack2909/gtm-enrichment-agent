@@ -119,3 +119,49 @@ Test count: **41 passed** (0 failed, 0 skipped).
     - `c=1`: **`100/100 <= 2s`**, **`name+<=2s: 77/100`**, `p50: 1105.5 ms`, `p95: 1872.0 ms`
     - `c=10`: **`97/100 <= 2s`**, **`name+<=2s: 75/100`**, `p50: 1242.8 ms`, `p95: 1946.7 ms`
 - **Label & Whole-Word Tightening (`evals/golden_dataset_100.json`, `evals/concurrency_benchmark.py`):** Added `"needs_human_review": true` to all 100 entries and switched `name_ok` to whole-word regex `\b...\b` (`c=1`: `100/100 <= 2s`, `68/100` name+<=2s, `p50: 1273.1 ms`; `c=10`: `98/100 <= 2s`, `42/100` name+<=2s, `p50: 1851.7 ms`, `p95: 1931.3 ms`).
+
+
+---
+
+# Session 7 — concurrency control and environment check
+
+Test count: **41 passed** (0 failed, 0 skipped).
+Dataset: `evals/golden_dataset_100.json` (`n=100`, SHA-256: `C8D98AB9280FEF04254C0E70F768963AC3E021BA087230122077E9EC6BBB2ADB`).
+
+## Control Runs (`A = 359ac27`, `B = 233d0fc`, alternating back-to-back, cache deleted before each run)
+
+| Run | Commit | Concurrency | Name+<=2s | Within 2s | Cutoff Hits | p50 (ms) | p95 (ms) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 | `359ac27` | 1 | 30/100 | 100/100 | 50 | 1853.0 | 1921.9 |
+| A1 | `359ac27` | 10 | 17/100 | 63/100 | 82 | 1943.8 | 2515.6 |
+| B1 | `233d0fc` | 1 | 26/100 | 99/100 | N/A | 1868.6 | 1974.6 |
+| B1 | `233d0fc` | 10 | 39/100 | 95/100 | N/A | 1863.7 | 2017.7 |
+| A2 | `359ac27` | 1 | 64/100 | 100/100 | 30 | 1425.1 | 1912.2 |
+| A2 | `359ac27` | 10 | 21/100 | 62/100 | 76 | 1951.9 | 2275.1 |
+| B2 | `233d0fc` | 1 | 56/100 | 99/100 | N/A | 1310.3 | 1896.5 |
+| B2 | `233d0fc` | 10 | 68/100 | 94/100 | N/A | 1482.6 | 2016.5 |
+| A3 | `359ac27` | 1 | 72/100 | 100/100 | 22 | 1276.3 | 1906.3 |
+| A3 | `359ac27` | 10 | 31/100 | 57/100 | 65 | 1943.5 | 2470.5 |
+| B3 | `233d0fc` | 1 | 69/100 | 98/100 | N/A | 1367.6 | 1908.8 |
+| B3 | `233d0fc` | 10 | 32/100 | 72/100 | N/A | 1913.6 | 2470.5 |
+
+## Environment Probe Summary (`evals/debug/env_probe.py`, 10 fixed hosts)
+
+- `pre_A1`: `dns_med=152.8ms (max=1042.0ms)`, `https_head_med=1128.0ms (max=3977.7ms)`
+- `pre_B1`: `dns_med=107.7ms (max=137.8ms)`, `https_head_med=1189.4ms (max=1653.5ms)`
+- `pre_A2`: `dns_med=232.7ms (max=1402.9ms)`, `https_head_med=1004.0ms (max=3976.2ms)`
+- `pre_B2`: `dns_med=88.8ms (max=274.4ms)`, `https_head_med=774.2ms (max=1778.7ms)`
+- `pre_A3`: `dns_med=69.4ms (max=95.7ms)`, `https_head_med=507.1ms (max=2598.2ms)`
+- `pre_B3`: `dns_med=5.0ms (max=94.8ms)`, `https_head_med=510.6ms (max=1219.8ms)`
+- `post_B3`: `dns_med=63.0ms (max=104.5ms)`, `https_head_med=593.1ms (max=2054.8ms)`
+
+## Conclusion
+
+- **Variance cause:** Environment. Both `359ac27` and `233d0fc` swung >40 points at `c=1` (`A`: `30 → 64 → 72`; `B`: `26 → 56 → 69`) and 14–36 points at `c=10` (`A`: `17 → 21 → 31`; `B`: `39 → 68 → 32`), tracking external `https_head_med` latency (`1128–1189ms` down to `507–510ms`). Per the Phase 1 decision rule, Phase 3 was skipped and `src/` was NOT modified.
+- **Benchmark reporting (`a65a670`):** Updated `evals/concurrency_benchmark.py` (`chore: report name+2s as primary metric in concurrency benchmark`) to print `name+<=2s` first with `cutoff_hits` and `"within_2s includes empty responses at cutoff: N"`.
+
+## What Is Still Missing
+
+- Stable concurrent name accuracy under load.
+- LinkedIn or ZeroBounce data source integration (not started).
+- Manual review of the 100 labels in `evals/golden_dataset_100.json` (`needs_human_review` flags still on).
