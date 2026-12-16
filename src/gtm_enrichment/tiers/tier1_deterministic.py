@@ -276,29 +276,64 @@ async def _fetch_page(
                     return current_url, None, {}, ssrf_blocked
 
             t_req = time.perf_counter()
-            resp = await client.get(
-                current_url, follow_redirects=False, timeout=per_req_timeout
-            ) if per_req_timeout else await client.get(current_url, follow_redirects=False)
-            if hop > 0 and hop_timings is not None:
-                hop_timings.append(round((time.perf_counter() - t_req) * 1000, 1))
-            if resp.status_code in (301, 302, 303, 307, 308):
-                location = resp.headers.get("location")
-                if not location:
-                    return current_url, None, {}, False
-                next_url = urljoin(current_url, location)
-                valid_next, ssrf_blocked = await _validate_redirect_url_async(next_url)
-                if not valid_next:
-                    return next_url, None, {}, ssrf_blocked
-                current_url = valid_next
-                continue
+            if type(client).__name__ == "AsyncClient":
+                async with client.stream(
+                    "GET",
+                    current_url,
+                    follow_redirects=False,
+                    timeout=per_req_timeout,
+                ) as resp:
+                    if hop > 0 and hop_timings is not None:
+                        hop_timings.append(round((time.perf_counter() - t_req) * 1000, 1))
+                    if resp.status_code in (301, 302, 303, 307, 308):
+                        location = resp.headers.get("location")
+                        if not location:
+                            return current_url, None, {}, False
+                        next_url = urljoin(current_url, location)
+                        valid_next, ssrf_blocked = await _validate_redirect_url_async(next_url)
+                        if not valid_next:
+                            return next_url, None, {}, ssrf_blocked
+                        current_url = valid_next
+                        continue
 
-            if resp.status_code >= 400 or "text/html" not in resp.headers.get(
-                "content-type", ""
-            ):
-                return str(resp.url), None, {}, False
-            # Cap HTML at 256KB and parse off the event loop so large pages don't stall concurrent requests
-            text, meta = await asyncio.to_thread(_clean_text, resp.text[:262144])
-            return str(resp.url), text, meta, False
+                    if resp.status_code >= 400 or "text/html" not in resp.headers.get(
+                        "content-type", ""
+                    ):
+                        return str(resp.url), None, {}, False
+
+                    chunks: list[bytes] = []
+                    total_bytes = 0
+                    async for chunk in resp.aiter_bytes():
+                        chunks.append(chunk)
+                        total_bytes += len(chunk)
+                        if total_bytes >= 262144:
+                            break
+                    html_slice = b"".join(chunks)[:262144].decode(
+                        resp.encoding or "utf-8", errors="replace"
+                    )
+                    text, meta = await asyncio.to_thread(_clean_text, html_slice)
+                    return str(resp.url), text, meta, False
+            else:
+                resp = await client.get(current_url, follow_redirects=False)
+                if hop > 0 and hop_timings is not None:
+                    hop_timings.append(round((time.perf_counter() - t_req) * 1000, 1))
+                if resp.status_code in (301, 302, 303, 307, 308):
+                    location = resp.headers.get("location")
+                    if not location:
+                        return current_url, None, {}, False
+                    next_url = urljoin(current_url, location)
+                    valid_next, ssrf_blocked = await _validate_redirect_url_async(next_url)
+                    if not valid_next:
+                        return next_url, None, {}, ssrf_blocked
+                    current_url = valid_next
+                    continue
+
+                if resp.status_code >= 400 or "text/html" not in resp.headers.get(
+                    "content-type", ""
+                ):
+                    return str(resp.url), None, {}, False
+                text, meta = await asyncio.to_thread(_clean_text, resp.text[:262144])
+                return str(resp.url), text, meta, False
         return current_url, None, {}, False
     except Exception:
         return current_url, None, {}, False

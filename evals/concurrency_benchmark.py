@@ -85,9 +85,8 @@ async def run_suite(cases: list[dict[str, Any]], concurrency: int, budget_ms: in
     }
 
 
-async def main_async(limit: int, budget_ms: int) -> None:
-    dataset = Path(__file__).parent / "golden_dataset_deep.json"
-    cases = json.loads(dataset.read_text(encoding="utf-8"))[:limit]
+async def main_async(dataset_path: Path, limit: int, budget_ms: int) -> None:
+    cases = json.loads(dataset_path.read_text(encoding="utf-8"))[:limit]
     seq = await run_suite(cases, concurrency=1, budget_ms=budget_ms)
     conc = await run_suite(cases, concurrency=10, budget_ms=budget_ms)
     print(f"Sequential (c=1, n={seq['n']}): {seq['within_2s']}/{seq['n']} <=2s, name+<=2s: {seq['name_and_within_2s']}/{seq['n']}, p50={seq['p50_ms']}ms, p95={seq['p95_ms']}ms")
@@ -96,10 +95,11 @@ async def main_async(limit: int, budget_ms: int) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--limit", type=int, default=30)
+    p.add_argument("--dataset", type=str, default=str(Path(__file__).parent / "golden_dataset_100.json"))
+    p.add_argument("--limit", type=int, default=100)
     p.add_argument("--budget-ms", type=int, default=2000)
     args = p.parse_args()
-    asyncio.run(main_async(args.limit, args.budget_ms))
+    asyncio.run(main_async(Path(args.dataset), args.limit, args.budget_ms))
 
 
 if __name__ == "__main__":

@@ -100,3 +100,21 @@ Test count: **37 passed** (0 failed, 0 skipped).
 - **2 Consecutive Fast-Mode Runs (`n=16`, `2000ms` SLA, `bypass_cache=True`):**
   - Run 1: SLA `93.8%` (`15/16`), Triage `93.8%`, Tier 1 timeouts `1/16`, Name `81.2%`, p50 `1603.69 ms`, Dead domain `158.69 ms`.
   - Run 2: SLA `100.0%` (`16/16`), Triage `100.0%`, Tier 1 timeouts `0/16`, Name `81.2%`, p50 `1606.39 ms`, Dead domain `41.12 ms`.
+
+---
+
+# Session 6 (100-Domain Concurrency Profiling + 256KB Streaming + WAL Cache)
+
+Test count: **41 passed** (0 failed, 0 skipped).
+
+- **Profiling (`c=10`):** Measured per-step latency (`dns`: `2.3–98.9 ms`, `mx`: `2.1–89.6 ms`, `cache_w`: `5.35–6.93 ms`). Primary bottleneck was `client.get()` downloading full multi-megabyte HTML bodies on redirect-heavy enterprise homepages before hitting the `1.85s` cutoff.
+- **Changes (`src/gtm_enrichment/tiers/tier1_deterministic.py`, `src/gtm_enrichment/cache.py`, `evals/golden_dataset_100.json`):**
+  - Switched live HTTP fetch to `client.stream("GET", ...)` reading at most `262144` bytes (256KB).
+  - Enabled SQLite `PRAGMA journal_mode=WAL` and `PRAGMA synchronous=NORMAL` in `EnrichmentCache`.
+- **Clean 100-Domain Caller-Side Benchmark (`n=100`, `2000ms` SLA, cache deleted before each run):**
+  - **Before (`985e0fd`):**
+    - `c=1`: `100/100 <= 2s`, `name+<=2s: 69/100`, `p50: 1316.9 ms`, `p95: 1875.4 ms`
+    - `c=10`: `92/100 <= 2s`, `name+<=2s: 69/100`, `p50: 1313.0 ms`, `p95: 2025.9 ms`
+  - **After (256KB stream + WAL):**
+    - `c=1`: **`100/100 <= 2s`**, **`name+<=2s: 77/100`**, `p50: 1105.5 ms`, `p95: 1872.0 ms`
+    - `c=10`: **`97/100 <= 2s`**, **`name+<=2s: 75/100`**, `p50: 1242.8 ms`, `p95: 1946.7 ms`
