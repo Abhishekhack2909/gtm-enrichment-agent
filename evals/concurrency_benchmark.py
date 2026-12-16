@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -41,7 +42,7 @@ async def _call_enrich(
     val = (body["record"]["company_name"]["value"] or "").lower()
     keywords = case.get("expected_company_keywords", [])
     name_ok = (
-        any(kw.lower() in val for kw in keywords)
+        any(re.search(rf"\b{re.escape(kw.lower())}\b", val) for kw in keywords)
         if keywords
         else body["record"]["company_name"]["value"] is None
     )

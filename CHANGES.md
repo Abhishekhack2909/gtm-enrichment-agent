@@ -118,3 +118,4 @@ Test count: **41 passed** (0 failed, 0 skipped).
   - **After (256KB stream + WAL):**
     - `c=1`: **`100/100 <= 2s`**, **`name+<=2s: 77/100`**, `p50: 1105.5 ms`, `p95: 1872.0 ms`
     - `c=10`: **`97/100 <= 2s`**, **`name+<=2s: 75/100`**, `p50: 1242.8 ms`, `p95: 1946.7 ms`
+- **Label & Whole-Word Tightening (`evals/golden_dataset_100.json`, `evals/concurrency_benchmark.py`):** Added `"needs_human_review": true` to all 100 entries and switched `name_ok` to whole-word regex `\b...\b` (`c=1`: `100/100 <= 2s`, `68/100` name+<=2s, `p50: 1273.1 ms`; `c=10`: `98/100 <= 2s`, `42/100` name+<=2s, `p50: 1851.7 ms`, `p95: 1931.3 ms`).

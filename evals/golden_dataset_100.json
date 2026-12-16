@@ -1,102 +1,902 @@
 [
-  {"id": "sentry", "email": "ops@sentry.io", "domain": "sentry.io", "expected_company_keywords": ["sentry"]},
-  {"id": "render", "email": "cloud@render.com", "domain": "render.com", "expected_company_keywords": ["render"]},
-  {"id": "planetscale", "email": "db@planetscale.com", "domain": "planetscale.com", "expected_company_keywords": ["planetscale"]},
-  {"id": "railway", "email": "dev@railway.app", "domain": "railway.app", "expected_company_keywords": ["railway"]},
-  {"id": "twilio", "email": "api@twilio.com", "domain": "twilio.com", "expected_company_keywords": ["twilio"]},
-  {"id": "sendgrid", "email": "mail@sendgrid.com", "domain": "sendgrid.com", "expected_company_keywords": ["sendgrid"]},
-  {"id": "algolia", "email": "search@algolia.com", "domain": "algolia.com", "expected_company_keywords": ["algolia"]},
-  {"id": "auth0", "email": "auth@auth0.com", "domain": "auth0.com", "expected_company_keywords": ["auth0"]},
-  {"id": "okta", "email": "iam@okta.com", "domain": "okta.com", "expected_company_keywords": ["okta"]},
-  {"id": "hashicorp", "email": "infra@hashicorp.com", "domain": "hashicorp.com", "expected_company_keywords": ["hashicorp"]},
-  {"id": "elastic", "email": "search@elastic.co", "domain": "elastic.co", "expected_company_keywords": ["elastic"]},
-  {"id": "mongodb", "email": "db@mongodb.com", "domain": "mongodb.com", "expected_company_keywords": ["mongodb"]},
-  {"id": "redis", "email": "cache@redis.io", "domain": "redis.io", "expected_company_keywords": ["redis"]},
-  {"id": "confluent", "email": "kafka@confluent.io", "domain": "confluent.io", "expected_company_keywords": ["confluent"]},
-  {"id": "grafana", "email": "obs@grafana.com", "domain": "grafana.com", "expected_company_keywords": ["grafana"]},
-  {"id": "docker", "email": "dev@docker.com", "domain": "docker.com", "expected_company_keywords": ["docker"]},
-  {"id": "gitlab", "email": "git@gitlab.com", "domain": "gitlab.com", "expected_company_keywords": ["gitlab"]},
-  {"id": "atlassian", "email": "team@atlassian.com", "domain": "atlassian.com", "expected_company_keywords": ["atlassian"]},
-  {"id": "asana", "email": "pm@asana.com", "domain": "asana.com", "expected_company_keywords": ["asana"]},
-  {"id": "monday", "email": "work@monday.com", "domain": "monday.com", "expected_company_keywords": ["monday"]},
-  {"id": "clickup", "email": "pm@clickup.com", "domain": "clickup.com", "expected_company_keywords": ["clickup"]},
-  {"id": "airtable", "email": "base@airtable.com", "domain": "airtable.com", "expected_company_keywords": ["airtable"]},
-  {"id": "miro", "email": "board@miro.com", "domain": "miro.com", "expected_company_keywords": ["miro"]},
-  {"id": "loom", "email": "video@loom.com", "domain": "loom.com", "expected_company_keywords": ["loom"]},
-  {"id": "calendly", "email": "meet@calendly.com", "domain": "calendly.com", "expected_company_keywords": ["calendly"]},
-  {"id": "typeform", "email": "form@typeform.com", "domain": "typeform.com", "expected_company_keywords": ["typeform"]},
-  {"id": "hubspot", "email": "crm@hubspot.com", "domain": "hubspot.com", "expected_company_keywords": ["hubspot"]},
-  {"id": "salesforce", "email": "crm@salesforce.com", "domain": "salesforce.com", "expected_company_keywords": ["salesforce"]},
-  {"id": "zendesk", "email": "support@zendesk.com", "domain": "zendesk.com", "expected_company_keywords": ["zendesk"]},
-  {"id": "intercom", "email": "chat@intercom.com", "domain": "intercom.com", "expected_company_keywords": ["intercom"]},
-  {"id": "freshworks", "email": "desk@freshworks.com", "domain": "freshworks.com", "expected_company_keywords": ["freshworks"]},
-  {"id": "gong", "email": "rev@gong.io", "domain": "gong.io", "expected_company_keywords": ["gong"]},
-  {"id": "clari", "email": "rev@clari.com", "domain": "clari.com", "expected_company_keywords": ["clari"]},
-  {"id": "outreach", "email": "sales@outreach.io", "domain": "outreach.io", "expected_company_keywords": ["outreach"]},
-  {"id": "salesloft", "email": "sales@salesloft.com", "domain": "salesloft.com", "expected_company_keywords": ["salesloft"]},
-  {"id": "zoominfo", "email": "data@zoominfo.com", "domain": "zoominfo.com", "expected_company_keywords": ["zoominfo"]},
-  {"id": "apollo", "email": "gtm@apollo.io", "domain": "apollo.io", "expected_company_keywords": ["apollo"]},
-  {"id": "clay", "email": "gtm@clay.com", "domain": "clay.com", "expected_company_keywords": ["clay"]},
-  {"id": "attio", "email": "crm@attio.com", "domain": "attio.com", "expected_company_keywords": ["attio"]},
-  {"id": "folk", "email": "crm@folk.app", "domain": "folk.app", "expected_company_keywords": ["folk"]},
-  {"id": "brex", "email": "fin@brex.com", "domain": "brex.com", "expected_company_keywords": ["brex"]},
-  {"id": "ramp", "email": "fin@ramp.com", "domain": "ramp.com", "expected_company_keywords": ["ramp"]},
-  {"id": "mercury", "email": "bank@mercury.com", "domain": "mercury.com", "expected_company_keywords": ["mercury"]},
-  {"id": "rippling", "email": "hr@rippling.com", "domain": "rippling.com", "expected_company_keywords": ["rippling"]},
-  {"id": "gusto", "email": "pay@gusto.com", "domain": "gusto.com", "expected_company_keywords": ["gusto"]},
-  {"id": "deel", "email": "hr@deel.com", "domain": "deel.com", "expected_company_keywords": ["deel"]},
-  {"id": "remote", "email": "hr@remote.com", "domain": "remote.com", "expected_company_keywords": ["remote"]},
-  {"id": "lattice", "email": "hr@lattice.com", "domain": "lattice.com", "expected_company_keywords": ["lattice"]},
-  {"id": "greenhouse", "email": "ats@greenhouse.io", "domain": "greenhouse.io", "expected_company_keywords": ["greenhouse"]},
-  {"id": "lever", "email": "ats@lever.co", "domain": "lever.co", "expected_company_keywords": ["lever"]},
-  {"id": "ashby", "email": "ats@ashbyhq.com", "domain": "ashbyhq.com", "expected_company_keywords": ["ashby"]},
-  {"id": "gem", "email": "rec@gem.com", "domain": "gem.com", "expected_company_keywords": ["gem"]},
-  {"id": "shopify", "email": "store@shopify.com", "domain": "shopify.com", "expected_company_keywords": ["shopify"]},
-  {"id": "square", "email": "pay@squareup.com", "domain": "squareup.com", "expected_company_keywords": ["square"]},
-  {"id": "plaid", "email": "api@plaid.com", "domain": "plaid.com", "expected_company_keywords": ["plaid"]},
-  {"id": "adyen", "email": "pay@adyen.com", "domain": "adyen.com", "expected_company_keywords": ["adyen"]},
-  {"id": "wise", "email": "fx@wise.com", "domain": "wise.com", "expected_company_keywords": ["wise"]},
-  {"id": "retool", "email": "app@retool.com", "domain": "retool.com", "expected_company_keywords": ["retool"]},
-  {"id": "temporal", "email": "wf@temporal.io", "domain": "temporal.io", "expected_company_keywords": ["temporal"]},
-  {"id": "dbt", "email": "data@getdbt.com", "domain": "getdbt.com", "expected_company_keywords": ["dbt"]},
-  {"id": "fivetran", "email": "etl@fivetran.com", "domain": "fivetran.com", "expected_company_keywords": ["fivetran"]},
-  {"id": "airbyte", "email": "etl@airbyte.com", "domain": "airbyte.com", "expected_company_keywords": ["airbyte"]},
-  {"id": "clickhouse", "email": "db@clickhouse.com", "domain": "clickhouse.com", "expected_company_keywords": ["clickhouse"]},
-  {"id": "duckdb", "email": "db@duckdb.org", "domain": "duckdb.org", "expected_company_keywords": ["duckdb"]},
-  {"id": "turso", "email": "db@turso.tech", "domain": "turso.tech", "expected_company_keywords": ["turso"]},
-  {"id": "upstash", "email": "redis@upstash.com", "domain": "upstash.com", "expected_company_keywords": ["upstash"]},
-  {"id": "inngest", "email": "q@inngest.com", "domain": "inngest.com", "expected_company_keywords": ["inngest"]},
-  {"id": "trigger", "email": "jobs@trigger.dev", "domain": "trigger.dev", "expected_company_keywords": ["trigger"]},
-  {"id": "valtown", "email": "js@val.town", "domain": "val.town", "expected_company_keywords": ["val"]},
-  {"id": "convex", "email": "db@convex.dev", "domain": "convex.dev", "expected_company_keywords": ["convex"]},
-  {"id": "prisma", "email": "orm@prisma.io", "domain": "prisma.io", "expected_company_keywords": ["prisma"]},
-  {"id": "drizzle", "email": "orm@drizzle.team", "domain": "drizzle.team", "expected_company_keywords": ["drizzle"]},
-  {"id": "astro", "email": "web@astro.build", "domain": "astro.build", "expected_company_keywords": ["astro"]},
-  {"id": "remix", "email": "web@remix.run", "domain": "remix.run", "expected_company_keywords": ["remix"]},
-  {"id": "deno", "email": "js@deno.com", "domain": "deno.com", "expected_company_keywords": ["deno"]},
-  {"id": "bun", "email": "js@bun.sh", "domain": "bun.sh", "expected_company_keywords": ["bun"]},
-  {"id": "pulumi", "email": "iac@pulumi.com", "domain": "pulumi.com", "expected_company_keywords": ["pulumi"]},
-  {"id": "spacelift", "email": "iac@spacelift.io", "domain": "spacelift.io", "expected_company_keywords": ["spacelift"]},
-  {"id": "tailscale", "email": "net@tailscale.com", "domain": "tailscale.com", "expected_company_keywords": ["tailscale"]},
-  {"id": "ngrok", "email": "net@ngrok.com", "domain": "ngrok.com", "expected_company_keywords": ["ngrok"]},
-  {"id": "doppler", "email": "sec@doppler.com", "domain": "doppler.com", "expected_company_keywords": ["doppler"]},
-  {"id": "infisical", "email": "sec@infisical.com", "domain": "infisical.com", "expected_company_keywords": ["infisical"]},
-  {"id": "snyk", "email": "sec@snyk.io", "domain": "snyk.io", "expected_company_keywords": ["snyk"]},
-  {"id": "wiz", "email": "sec@wiz.io", "domain": "wiz.io", "expected_company_keywords": ["wiz"]},
-  {"id": "vanta", "email": "soc2@vanta.com", "domain": "vanta.com", "expected_company_keywords": ["vanta"]},
-  {"id": "drata", "email": "soc2@drata.com", "domain": "drata.com", "expected_company_keywords": ["drata"]},
-  {"id": "workos", "email": "sso@workos.com", "domain": "workos.com", "expected_company_keywords": ["workos"]},
-  {"id": "stytch", "email": "auth@stytch.com", "domain": "stytch.com", "expected_company_keywords": ["stytch"]},
-  {"id": "descope", "email": "auth@descope.com", "domain": "descope.com", "expected_company_keywords": ["descope"]},
-  {"id": "launchdarkly", "email": "ff@launchdarkly.com", "domain": "launchdarkly.com", "expected_company_keywords": ["launchdarkly"]},
-  {"id": "statsig", "email": "exp@statsig.com", "domain": "statsig.com", "expected_company_keywords": ["statsig"]},
-  {"id": "amplitude", "email": "ana@amplitude.com", "domain": "amplitude.com", "expected_company_keywords": ["amplitude"]},
-  {"id": "mixpanel", "email": "ana@mixpanel.com", "domain": "mixpanel.com", "expected_company_keywords": ["mixpanel"]},
-  {"id": "segment", "email": "cdp@segment.com", "domain": "segment.com", "expected_company_keywords": ["segment"]},
-  {"id": "rudderstack", "email": "cdp@rudderstack.com", "domain": "rudderstack.com", "expected_company_keywords": ["rudderstack"]},
-  {"id": "hightouch", "email": "retl@hightouch.com", "domain": "hightouch.com", "expected_company_keywords": ["hightouch"]},
-  {"id": "census", "email": "retl@getcensus.com", "domain": "getcensus.com", "expected_company_keywords": ["census"]},
-  {"id": "hex", "email": "bi@hex.tech", "domain": "hex.tech", "expected_company_keywords": ["hex"]},
-  {"id": "omni", "email": "bi@omni.co", "domain": "omni.co", "expected_company_keywords": ["omni"]},
-  {"id": "preset", "email": "bi@preset.io", "domain": "preset.io", "expected_company_keywords": ["preset"]}
+  {
+    "id": "sentry",
+    "email": "ops@sentry.io",
+    "domain": "sentry.io",
+    "expected_company_keywords": [
+      "sentry"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "render",
+    "email": "cloud@render.com",
+    "domain": "render.com",
+    "expected_company_keywords": [
+      "render"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "planetscale",
+    "email": "db@planetscale.com",
+    "domain": "planetscale.com",
+    "expected_company_keywords": [
+      "planetscale"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "railway",
+    "email": "dev@railway.app",
+    "domain": "railway.app",
+    "expected_company_keywords": [
+      "railway"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "twilio",
+    "email": "api@twilio.com",
+    "domain": "twilio.com",
+    "expected_company_keywords": [
+      "twilio"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "sendgrid",
+    "email": "mail@sendgrid.com",
+    "domain": "sendgrid.com",
+    "expected_company_keywords": [
+      "sendgrid"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "algolia",
+    "email": "search@algolia.com",
+    "domain": "algolia.com",
+    "expected_company_keywords": [
+      "algolia"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "auth0",
+    "email": "auth@auth0.com",
+    "domain": "auth0.com",
+    "expected_company_keywords": [
+      "auth0"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "okta",
+    "email": "iam@okta.com",
+    "domain": "okta.com",
+    "expected_company_keywords": [
+      "okta"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "hashicorp",
+    "email": "infra@hashicorp.com",
+    "domain": "hashicorp.com",
+    "expected_company_keywords": [
+      "hashicorp"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "elastic",
+    "email": "search@elastic.co",
+    "domain": "elastic.co",
+    "expected_company_keywords": [
+      "elastic"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "mongodb",
+    "email": "db@mongodb.com",
+    "domain": "mongodb.com",
+    "expected_company_keywords": [
+      "mongodb"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "redis",
+    "email": "cache@redis.io",
+    "domain": "redis.io",
+    "expected_company_keywords": [
+      "redis"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "confluent",
+    "email": "kafka@confluent.io",
+    "domain": "confluent.io",
+    "expected_company_keywords": [
+      "confluent"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "grafana",
+    "email": "obs@grafana.com",
+    "domain": "grafana.com",
+    "expected_company_keywords": [
+      "grafana"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "docker",
+    "email": "dev@docker.com",
+    "domain": "docker.com",
+    "expected_company_keywords": [
+      "docker"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "gitlab",
+    "email": "git@gitlab.com",
+    "domain": "gitlab.com",
+    "expected_company_keywords": [
+      "gitlab"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "atlassian",
+    "email": "team@atlassian.com",
+    "domain": "atlassian.com",
+    "expected_company_keywords": [
+      "atlassian"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "asana",
+    "email": "pm@asana.com",
+    "domain": "asana.com",
+    "expected_company_keywords": [
+      "asana"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "monday",
+    "email": "work@monday.com",
+    "domain": "monday.com",
+    "expected_company_keywords": [
+      "monday"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "clickup",
+    "email": "pm@clickup.com",
+    "domain": "clickup.com",
+    "expected_company_keywords": [
+      "clickup"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "airtable",
+    "email": "base@airtable.com",
+    "domain": "airtable.com",
+    "expected_company_keywords": [
+      "airtable"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "miro",
+    "email": "board@miro.com",
+    "domain": "miro.com",
+    "expected_company_keywords": [
+      "miro"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "loom",
+    "email": "video@loom.com",
+    "domain": "loom.com",
+    "expected_company_keywords": [
+      "loom"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "calendly",
+    "email": "meet@calendly.com",
+    "domain": "calendly.com",
+    "expected_company_keywords": [
+      "calendly"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "typeform",
+    "email": "form@typeform.com",
+    "domain": "typeform.com",
+    "expected_company_keywords": [
+      "typeform"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "hubspot",
+    "email": "crm@hubspot.com",
+    "domain": "hubspot.com",
+    "expected_company_keywords": [
+      "hubspot"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "salesforce",
+    "email": "crm@salesforce.com",
+    "domain": "salesforce.com",
+    "expected_company_keywords": [
+      "salesforce"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "zendesk",
+    "email": "support@zendesk.com",
+    "domain": "zendesk.com",
+    "expected_company_keywords": [
+      "zendesk"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "intercom",
+    "email": "chat@intercom.com",
+    "domain": "intercom.com",
+    "expected_company_keywords": [
+      "intercom"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "freshworks",
+    "email": "desk@freshworks.com",
+    "domain": "freshworks.com",
+    "expected_company_keywords": [
+      "freshworks"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "gong",
+    "email": "rev@gong.io",
+    "domain": "gong.io",
+    "expected_company_keywords": [
+      "gong"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "clari",
+    "email": "rev@clari.com",
+    "domain": "clari.com",
+    "expected_company_keywords": [
+      "clari"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "outreach",
+    "email": "sales@outreach.io",
+    "domain": "outreach.io",
+    "expected_company_keywords": [
+      "outreach"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "salesloft",
+    "email": "sales@salesloft.com",
+    "domain": "salesloft.com",
+    "expected_company_keywords": [
+      "salesloft"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "zoominfo",
+    "email": "data@zoominfo.com",
+    "domain": "zoominfo.com",
+    "expected_company_keywords": [
+      "zoominfo"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "apollo",
+    "email": "gtm@apollo.io",
+    "domain": "apollo.io",
+    "expected_company_keywords": [
+      "apollo"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "clay",
+    "email": "gtm@clay.com",
+    "domain": "clay.com",
+    "expected_company_keywords": [
+      "clay"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "attio",
+    "email": "crm@attio.com",
+    "domain": "attio.com",
+    "expected_company_keywords": [
+      "attio"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "folk",
+    "email": "crm@folk.app",
+    "domain": "folk.app",
+    "expected_company_keywords": [
+      "folk"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "brex",
+    "email": "fin@brex.com",
+    "domain": "brex.com",
+    "expected_company_keywords": [
+      "brex"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "ramp",
+    "email": "fin@ramp.com",
+    "domain": "ramp.com",
+    "expected_company_keywords": [
+      "ramp"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "mercury",
+    "email": "bank@mercury.com",
+    "domain": "mercury.com",
+    "expected_company_keywords": [
+      "mercury"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "rippling",
+    "email": "hr@rippling.com",
+    "domain": "rippling.com",
+    "expected_company_keywords": [
+      "rippling"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "gusto",
+    "email": "pay@gusto.com",
+    "domain": "gusto.com",
+    "expected_company_keywords": [
+      "gusto"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "deel",
+    "email": "hr@deel.com",
+    "domain": "deel.com",
+    "expected_company_keywords": [
+      "deel"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "remote",
+    "email": "hr@remote.com",
+    "domain": "remote.com",
+    "expected_company_keywords": [
+      "remote"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "lattice",
+    "email": "hr@lattice.com",
+    "domain": "lattice.com",
+    "expected_company_keywords": [
+      "lattice"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "greenhouse",
+    "email": "ats@greenhouse.io",
+    "domain": "greenhouse.io",
+    "expected_company_keywords": [
+      "greenhouse"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "lever",
+    "email": "ats@lever.co",
+    "domain": "lever.co",
+    "expected_company_keywords": [
+      "lever"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "ashby",
+    "email": "ats@ashbyhq.com",
+    "domain": "ashbyhq.com",
+    "expected_company_keywords": [
+      "ashby"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "gem",
+    "email": "rec@gem.com",
+    "domain": "gem.com",
+    "expected_company_keywords": [
+      "gem"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "shopify",
+    "email": "store@shopify.com",
+    "domain": "shopify.com",
+    "expected_company_keywords": [
+      "shopify"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "square",
+    "email": "pay@squareup.com",
+    "domain": "squareup.com",
+    "expected_company_keywords": [
+      "square"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "plaid",
+    "email": "api@plaid.com",
+    "domain": "plaid.com",
+    "expected_company_keywords": [
+      "plaid"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "adyen",
+    "email": "pay@adyen.com",
+    "domain": "adyen.com",
+    "expected_company_keywords": [
+      "adyen"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "wise",
+    "email": "fx@wise.com",
+    "domain": "wise.com",
+    "expected_company_keywords": [
+      "wise"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "retool",
+    "email": "app@retool.com",
+    "domain": "retool.com",
+    "expected_company_keywords": [
+      "retool"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "temporal",
+    "email": "wf@temporal.io",
+    "domain": "temporal.io",
+    "expected_company_keywords": [
+      "temporal"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "dbt",
+    "email": "data@getdbt.com",
+    "domain": "getdbt.com",
+    "expected_company_keywords": [
+      "dbt"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "fivetran",
+    "email": "etl@fivetran.com",
+    "domain": "fivetran.com",
+    "expected_company_keywords": [
+      "fivetran"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "airbyte",
+    "email": "etl@airbyte.com",
+    "domain": "airbyte.com",
+    "expected_company_keywords": [
+      "airbyte"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "clickhouse",
+    "email": "db@clickhouse.com",
+    "domain": "clickhouse.com",
+    "expected_company_keywords": [
+      "clickhouse"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "duckdb",
+    "email": "db@duckdb.org",
+    "domain": "duckdb.org",
+    "expected_company_keywords": [
+      "duckdb"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "turso",
+    "email": "db@turso.tech",
+    "domain": "turso.tech",
+    "expected_company_keywords": [
+      "turso"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "upstash",
+    "email": "redis@upstash.com",
+    "domain": "upstash.com",
+    "expected_company_keywords": [
+      "upstash"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "inngest",
+    "email": "q@inngest.com",
+    "domain": "inngest.com",
+    "expected_company_keywords": [
+      "inngest"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "trigger",
+    "email": "jobs@trigger.dev",
+    "domain": "trigger.dev",
+    "expected_company_keywords": [
+      "trigger"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "valtown",
+    "email": "js@val.town",
+    "domain": "val.town",
+    "expected_company_keywords": [
+      "val"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "convex",
+    "email": "db@convex.dev",
+    "domain": "convex.dev",
+    "expected_company_keywords": [
+      "convex"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "prisma",
+    "email": "orm@prisma.io",
+    "domain": "prisma.io",
+    "expected_company_keywords": [
+      "prisma"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "drizzle",
+    "email": "orm@drizzle.team",
+    "domain": "drizzle.team",
+    "expected_company_keywords": [
+      "drizzle"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "astro",
+    "email": "web@astro.build",
+    "domain": "astro.build",
+    "expected_company_keywords": [
+      "astro"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "remix",
+    "email": "web@remix.run",
+    "domain": "remix.run",
+    "expected_company_keywords": [
+      "remix"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "deno",
+    "email": "js@deno.com",
+    "domain": "deno.com",
+    "expected_company_keywords": [
+      "deno"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "bun",
+    "email": "js@bun.sh",
+    "domain": "bun.sh",
+    "expected_company_keywords": [
+      "bun"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "pulumi",
+    "email": "iac@pulumi.com",
+    "domain": "pulumi.com",
+    "expected_company_keywords": [
+      "pulumi"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "spacelift",
+    "email": "iac@spacelift.io",
+    "domain": "spacelift.io",
+    "expected_company_keywords": [
+      "spacelift"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "tailscale",
+    "email": "net@tailscale.com",
+    "domain": "tailscale.com",
+    "expected_company_keywords": [
+      "tailscale"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "ngrok",
+    "email": "net@ngrok.com",
+    "domain": "ngrok.com",
+    "expected_company_keywords": [
+      "ngrok"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "doppler",
+    "email": "sec@doppler.com",
+    "domain": "doppler.com",
+    "expected_company_keywords": [
+      "doppler"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "infisical",
+    "email": "sec@infisical.com",
+    "domain": "infisical.com",
+    "expected_company_keywords": [
+      "infisical"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "snyk",
+    "email": "sec@snyk.io",
+    "domain": "snyk.io",
+    "expected_company_keywords": [
+      "snyk"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "wiz",
+    "email": "sec@wiz.io",
+    "domain": "wiz.io",
+    "expected_company_keywords": [
+      "wiz"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "vanta",
+    "email": "soc2@vanta.com",
+    "domain": "vanta.com",
+    "expected_company_keywords": [
+      "vanta"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "drata",
+    "email": "soc2@drata.com",
+    "domain": "drata.com",
+    "expected_company_keywords": [
+      "drata"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "workos",
+    "email": "sso@workos.com",
+    "domain": "workos.com",
+    "expected_company_keywords": [
+      "workos"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "stytch",
+    "email": "auth@stytch.com",
+    "domain": "stytch.com",
+    "expected_company_keywords": [
+      "stytch"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "descope",
+    "email": "auth@descope.com",
+    "domain": "descope.com",
+    "expected_company_keywords": [
+      "descope"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "launchdarkly",
+    "email": "ff@launchdarkly.com",
+    "domain": "launchdarkly.com",
+    "expected_company_keywords": [
+      "launchdarkly"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "statsig",
+    "email": "exp@statsig.com",
+    "domain": "statsig.com",
+    "expected_company_keywords": [
+      "statsig"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "amplitude",
+    "email": "ana@amplitude.com",
+    "domain": "amplitude.com",
+    "expected_company_keywords": [
+      "amplitude"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "mixpanel",
+    "email": "ana@mixpanel.com",
+    "domain": "mixpanel.com",
+    "expected_company_keywords": [
+      "mixpanel"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "segment",
+    "email": "cdp@segment.com",
+    "domain": "segment.com",
+    "expected_company_keywords": [
+      "segment"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "rudderstack",
+    "email": "cdp@rudderstack.com",
+    "domain": "rudderstack.com",
+    "expected_company_keywords": [
+      "rudderstack"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "hightouch",
+    "email": "retl@hightouch.com",
+    "domain": "hightouch.com",
+    "expected_company_keywords": [
+      "hightouch"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "census",
+    "email": "retl@getcensus.com",
+    "domain": "getcensus.com",
+    "expected_company_keywords": [
+      "census"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "hex",
+    "email": "bi@hex.tech",
+    "domain": "hex.tech",
+    "expected_company_keywords": [
+      "hex"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "omni",
+    "email": "bi@omni.co",
+    "domain": "omni.co",
+    "expected_company_keywords": [
+      "omni"
+    ],
+    "needs_human_review": true
+  },
+  {
+    "id": "preset",
+    "email": "bi@preset.io",
+    "domain": "preset.io",
+    "expected_company_keywords": [
+      "preset"
+    ],
+    "needs_human_review": true
+  }
 ]
