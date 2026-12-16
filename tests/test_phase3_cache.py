@@ -84,3 +84,41 @@ def test_metrics_endpoint(tmp_path):
     body = res.json()
     assert body["total_requests"] == 0
     assert "cache_storage" in body
+
+
+async def test_cache_does_not_leak_email_between_coworkers(tmp_path):
+    settings = Settings(cache_db_path=str(tmp_path / "coworkers.db"))
+    orch = EnrichmentOrchestrator(settings=settings)
+    sample = Tier1Result(
+        record=GoldenRecord(
+            domain="acme.com",
+            lead_email="alice@acme.com",
+            domain_reachable=True,
+            company_name=ProvenanceField(value="Acme", confidence=0.95),
+        )
+    )
+
+    with patch("gtm_enrichment.orchestrator.run_tier1", new=AsyncMock(return_value=sample)):
+        r1 = await orch.enrich(EnrichRequest(email="alice@acme.com", mode=EnrichmentMode.FAST), "t1")
+        r2 = await orch.enrich(EnrichRequest(email="bob@acme.com", mode=EnrichmentMode.FAST), "t2")
+        r3 = await orch.enrich(EnrichRequest(domain="acme.com", mode=EnrichmentMode.FAST), "t3")
+
+    assert r1.record.lead_email == "alice@acme.com"
+    assert r2.telemetry.cache_hit is True
+    assert r2.record.lead_email == "bob@acme.com"
+    assert r2.record.company_name.value == "Acme"
+    assert r3.telemetry.cache_hit is True
+    assert r3.record.lead_email is None
+
+
+async def test_cache_does_not_leak_email_between_gmail_users(tmp_path):
+    settings = Settings(cache_db_path=str(tmp_path / "gmail.db"))
+    orch = EnrichmentOrchestrator(settings=settings)
+
+    r1 = await orch.enrich(EnrichRequest(email="alice.dev@gmail.com", mode=EnrichmentMode.FAST), "g1")
+    r2 = await orch.enrich(EnrichRequest(email="bob.ops@gmail.com", mode=EnrichmentMode.FAST), "g2")
+
+    assert r1.record.lead_email == "alice.dev@gmail.com"
+    assert r2.telemetry.cache_hit is True
+    assert r2.record.lead_email == "bob.ops@gmail.com"
+    assert r2.record.is_free_email_provider is True

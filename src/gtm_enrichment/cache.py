@@ -52,6 +52,8 @@ class EnrichmentCache:
         return GoldenRecord.model_validate_json(record_json)
 
     def set(self, domain: str, mode: EnrichmentMode, record: GoldenRecord) -> None:
+        # Cache only company facts; never persist person-level lead_email.
+        sanitized = record.model_copy(update={"lead_email": None})
         expires_at = time.time() + self.ttl_seconds
         with self._connect() as conn:
             conn.execute(
@@ -62,7 +64,7 @@ class EnrichmentCache:
                     record_json = excluded.record_json,
                     expires_at = excluded.expires_at
                 """,
-                (domain, mode.value, record.model_dump_json(), expires_at),
+                (domain, mode.value, sanitized.model_dump_json(), expires_at),
             )
             conn.commit()
 

@@ -267,3 +267,69 @@ def test_whole_word_token_matching_rejects_substring_only():
     # "chair" != "chairs" under exact whole-word token match
     assert rec.industry.value is None
     assert rec.industry.tier == EnrichmentTier.ABSTAINED
+
+
+def test_headcount_rejects_developer_count_and_accepts_employees():
+    rec1 = GoldenRecord(domain="github.com")
+    allowed1 = {
+        "https://github.com": "over 100m developers build and ship software on github every day."
+    }
+    _validate_and_apply(
+        {
+            "headcount_range": {
+                "value": "100M+",
+                "confidence": 0.9,
+                "source_url": "https://github.com",
+                "evidence_snippet": "over 100m developers build and ship software on github",
+            }
+        },
+        allowed1,
+        rec1,
+        confidence_threshold=0.75,
+    )
+    assert rec1.headcount_range.value is None
+    assert rec1.headcount_range.tier == EnrichmentTier.ABSTAINED
+
+    rec2 = GoldenRecord(domain="datadoghq.com")
+    allowed2 = {
+        "https://careers.datadoghq.com": "our 8,100+ employees help organizations across the globe."
+    }
+    _validate_and_apply(
+        {
+            "headcount_range": {
+                "value": "8,100+",
+                "confidence": 0.9,
+                "source_url": "https://careers.datadoghq.com",
+                "evidence_snippet": "our 8,100+ employees help organizations across the globe.",
+            }
+        },
+        allowed2,
+        rec2,
+        confidence_threshold=0.75,
+    )
+    assert rec2.headcount_range.value == "8,100+"
+    assert rec2.headcount_range.tier == EnrichmentTier.TIER_3_LLM_EXTRACTION
+
+
+def test_company_name_rejects_founder_names():
+    for domain, founder, snippet in [
+        ("apollo.io", "Tim Zheng", "Apollo was founded by Tim Zheng in San Francisco."),
+        ("typeform.com", "David Okuniev", "Typeform co-founder David Okuniev launched the product."),
+    ]:
+        rec = GoldenRecord(domain=domain)
+        allowed = {f"https://{domain}/about": snippet.lower()}
+        _validate_and_apply(
+            {
+                "company_name": {
+                    "value": founder,
+                    "confidence": 0.9,
+                    "source_url": f"https://{domain}/about",
+                    "evidence_snippet": snippet,
+                }
+            },
+            allowed,
+            rec,
+            confidence_threshold=0.75,
+        )
+        assert rec.company_name.value is None
+        assert rec.company_name.tier == EnrichmentTier.ABSTAINED

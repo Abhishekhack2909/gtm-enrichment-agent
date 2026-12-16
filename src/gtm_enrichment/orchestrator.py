@@ -102,8 +102,7 @@ class EnrichmentOrchestrator:
         if not req.bypass_cache:
             cached = self.cache.get(req.domain, req.mode)
             if cached is not None:
-                if req.email and not cached.lead_email:
-                    cached = cached.model_copy(update={"lead_email": req.email})
+                cached = cached.model_copy(update={"lead_email": req.email})
                 self.cache_hits += 1
                 latency = round((time.perf_counter() - start) * 1000, 2)
                 sla_met = latency <= req.latency_budget_ms
@@ -177,7 +176,7 @@ class EnrichmentOrchestrator:
             if telemetry.sla_met:
                 self.sla_passes += 1
             self.total_latency_ms += telemetry.latency_ms
-            self.cache.set(req.domain, req.mode, record)
+            self.cache.set(req.domain, req.mode, record.model_copy(update={"lead_email": None}))
             return EnrichResponse(task_id=task_id, record=record, telemetry=telemetry)
 
         # Remaining budget for Tier 2 + Tier 3 in DEEP mode
@@ -224,6 +223,6 @@ class EnrichmentOrchestrator:
             self.sla_passes += 1
         self.total_cost_usd += telemetry.estimated_cost_usd
         self.total_latency_ms += telemetry.latency_ms
-        self.cache.set(req.domain, req.mode, record)
+        self.cache.set(req.domain, req.mode, record.model_copy(update={"lead_email": None}))
 
         return EnrichResponse(task_id=task_id, record=record, telemetry=telemetry)

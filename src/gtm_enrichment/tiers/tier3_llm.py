@@ -125,6 +125,30 @@ def _build_context(
 
 _HQ_INDICATORS = ("headquarter", "hq", "based in", "located in")
 _NON_HQ_PATTERNS = ("distributed", "remote", "across", "team is")
+_EMPLOYEE_CONTEXT_WORDS = (
+    "employee",
+    "employees",
+    "staff",
+    "headcount",
+    "workforce",
+    "team member",
+    "team members",
+    "full-time",
+)
+_NON_EMPLOYEE_COUNT_WORDS = (
+    "developer",
+    "developers",
+    "user",
+    "users",
+    "customer",
+    "customers",
+    "subscriber",
+    "subscribers",
+    "download",
+    "downloads",
+    "repositories",
+)
+_PERSON_ROLE_PATTERNS = ("founded by", "co-founder", "cofounder", "founder", "ceo", "chief executive")
 
 
 def _check_grounding(
@@ -134,6 +158,7 @@ def _check_grounding(
     allowed_sources: dict[str, str] | set[str],
     is_boolean_hiring: bool = False,
     field_name: Optional[str] = None,
+    domain: Optional[str] = None,
 ) -> Optional[str]:
     """Return None if grounded, else specific rejection reason."""
     if not isinstance(source_url, str) or source_url not in allowed_sources:
@@ -164,6 +189,19 @@ def _check_grounding(
         has_hq = any(p in ev_norm for p in _HQ_INDICATORS)
         if has_non_hq and not has_hq:
             return "Rejected by grounding gate: value not supported by evidence"
+
+    if field_name == "headcount_range":
+        has_emp = any(w in ev_norm for w in _EMPLOYEE_CONTEXT_WORDS)
+        has_non_emp = any(re.search(rf"\b{re.escape(w)}\b", ev_norm) for w in _NON_EMPLOYEE_COUNT_WORDS)
+        if not has_emp or (has_non_emp and "employee" not in ev_norm and "headcount" not in ev_norm):
+            return "Rejected by grounding gate: value not supported by evidence"
+
+    if field_name == "company_name":
+        if any(p in ev_norm for p in _PERSON_ROLE_PATTERNS):
+            stem = domain.split(".")[0].lower() if domain else ""
+            val_compact = re.sub(r"[^a-z0-9]", "", str(value).lower())
+            if not stem or stem not in val_compact:
+                return "Rejected by grounding gate: value not supported by evidence"
 
     val_tokens = _content_tokens(str(value))
     if not val_tokens:
@@ -216,7 +254,7 @@ def _validate_and_apply(
         ev = raw.get("evidence_snippet")
         conf = float(raw.get("confidence") or 0.0)
         rejection = _check_grounding(
-            raw["value"], src, ev, allowed_sources, field_name=fname
+            raw["value"], src, ev, allowed_sources, field_name=fname, domain=record.domain
         )
         if rejection:
             setattr(
