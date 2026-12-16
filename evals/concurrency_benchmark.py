@@ -39,18 +39,20 @@ async def _call_enrich(
     )
     caller_ms = round((time.perf_counter() - t0) * 1000, 1)
     body = resp.json()
-    val = (body["record"]["company_name"]["value"] or "").lower()
+    name_val = body["record"]["company_name"]["value"]
+    val = (name_val or "").lower()
     keywords = case.get("expected_company_keywords", [])
     name_ok = (
         any(re.search(rf"\b{re.escape(kw.lower())}\b", val) for kw in keywords)
         if keywords
-        else body["record"]["company_name"]["value"] is None
+        else name_val is None
     )
     return {
         "id": case["id"],
         "caller_ms": caller_ms,
         "within_2s": caller_ms <= budget_ms,
         "name_ok": name_ok,
+        "cutoff_hit": name_val is None and caller_ms >= 1750,
     }
 
 
@@ -81,6 +83,7 @@ async def run_suite(cases: list[dict[str, Any]], concurrency: int, budget_ms: in
         "concurrency": concurrency,
         "within_2s": sum(1 for r in results if r["within_2s"]),
         "name_and_within_2s": sum(1 for r in results if r["within_2s"] and r["name_ok"]),
+        "cutoff_hits": sum(1 for r in results if r["cutoff_hit"]),
         "p50_ms": lats[n // 2],
         "p95_ms": lats[min(n - 1, int(n * 0.95))],
     }
@@ -90,8 +93,8 @@ async def main_async(dataset_path: Path, limit: int, budget_ms: int) -> None:
     cases = json.loads(dataset_path.read_text(encoding="utf-8"))[:limit]
     seq = await run_suite(cases, concurrency=1, budget_ms=budget_ms)
     conc = await run_suite(cases, concurrency=10, budget_ms=budget_ms)
-    print(f"Sequential (c=1, n={seq['n']}): {seq['within_2s']}/{seq['n']} <=2s, name+<=2s: {seq['name_and_within_2s']}/{seq['n']}, p50={seq['p50_ms']}ms, p95={seq['p95_ms']}ms")
-    print(f"Concurrent (c=10, n={conc['n']}): {conc['within_2s']}/{conc['n']} <=2s, name+<=2s: {conc['name_and_within_2s']}/{conc['n']}, p50={conc['p50_ms']}ms, p95={conc['p95_ms']}ms")
+    print(f"Sequential (c=1, n={seq['n']}): {seq['within_2s']}/{seq['n']} <=2s, name+<=2s: {seq['name_and_within_2s']}/{seq['n']}, cutoff_hits={seq['cutoff_hits']}, p50={seq['p50_ms']}ms, p95={seq['p95_ms']}ms")
+    print(f"Concurrent (c=10, n={conc['n']}): {conc['within_2s']}/{conc['n']} <=2s, name+<=2s: {conc['name_and_within_2s']}/{conc['n']}, cutoff_hits={conc['cutoff_hits']}, p50={conc['p50_ms']}ms, p95={conc['p95_ms']}ms")
 
 
 def main() -> None:
