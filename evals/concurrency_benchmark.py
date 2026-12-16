@@ -93,8 +93,18 @@ async def main_async(dataset_path: Path, limit: int, budget_ms: int) -> None:
     cases = json.loads(dataset_path.read_text(encoding="utf-8"))[:limit]
     seq = await run_suite(cases, concurrency=1, budget_ms=budget_ms)
     conc = await run_suite(cases, concurrency=10, budget_ms=budget_ms)
-    print(f"Sequential (c=1, n={seq['n']}): {seq['within_2s']}/{seq['n']} <=2s, name+<=2s: {seq['name_and_within_2s']}/{seq['n']}, cutoff_hits={seq['cutoff_hits']}, p50={seq['p50_ms']}ms, p95={seq['p95_ms']}ms")
-    print(f"Concurrent (c=10, n={conc['n']}): {conc['within_2s']}/{conc['n']} <=2s, name+<=2s: {conc['name_and_within_2s']}/{conc['n']}, cutoff_hits={conc['cutoff_hits']}, p50={conc['p50_ms']}ms, p95={conc['p95_ms']}ms")
+    print(
+        f"Sequential (c=1, n={seq['n']}): name+<=2s={seq['name_and_within_2s']}/{seq['n']}, "
+        f"cutoff_hits={seq['cutoff_hits']}, within_2s={seq['within_2s']}/{seq['n']}, "
+        f"p50={seq['p50_ms']}ms, p95={seq['p95_ms']}ms"
+    )
+    print(f"  within_2s includes empty responses at cutoff: {seq['cutoff_hits']}")
+    print(
+        f"Concurrent (c=10, n={conc['n']}): name+<=2s={conc['name_and_within_2s']}/{conc['n']}, "
+        f"cutoff_hits={conc['cutoff_hits']}, within_2s={conc['within_2s']}/{conc['n']}, "
+        f"p50={conc['p50_ms']}ms, p95={conc['p95_ms']}ms"
+    )
+    print(f"  within_2s includes empty responses at cutoff: {conc['cutoff_hits']}")
 
 
 def main() -> None:
