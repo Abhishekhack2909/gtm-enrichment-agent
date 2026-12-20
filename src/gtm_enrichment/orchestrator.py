@@ -16,9 +16,17 @@ from gtm_enrichment.schemas import (
     GoldenRecord,
     TelemetryMetrics,
 )
+from gtm_enrichment.tiers.authority_sources import (
+    apply_source_with_priority,
+    extract_linkedin_company_url,
+    fetch_brightdata_linkedin,
+    run_authority_sources,
+)
 from gtm_enrichment.tiers.tier1_deterministic import run_tier1
 from gtm_enrichment.tiers.tier2_search import run_tier2_search
 from gtm_enrichment.tiers.tier3_llm import run_tier3_llm
+
+import httpx
 
 _CORE_FIELDS = (
     "company_name",
@@ -102,7 +110,9 @@ class EnrichmentOrchestrator:
         if not req.bypass_cache:
             cached = self.cache.get(req.domain, req.mode)
             if cached is not None:
-                cached = cached.model_copy(update={"lead_email": req.email})
+                cached = cached.model_copy(
+                    update={"lead_email": req.email, "email_validation": None}
+                )
                 self.cache_hits += 1
                 latency = round((time.perf_counter() - start) * 1000, 2)
                 sla_met = latency <= req.latency_budget_ms
@@ -163,23 +173,57 @@ class EnrichmentOrchestrator:
             self.total_latency_ms += telemetry.latency_ms
             return EnrichResponse(task_id=task_id, record=record, telemetry=telemetry)
 
-        # Early stop on free email, unreachable domain (explicit False, not None), FAST mode, or full confidence
-        missing = _missing_fields(record, self.settings.confidence_threshold)
-        if (
-            record.is_free_email_provider
-            or record.domain_reachable is False
-            or req.mode == EnrichmentMode.FAST
-            or not missing
-        ):
+        # Early stop on free email or explicit unreachable domain (False, not None)
+        if record.is_free_email_provider or record.domain_reachable is False:
             telemetry.latency_ms = round((time.perf_counter() - start) * 1000, 2)
             telemetry.sla_met = telemetry.latency_ms <= req.latency_budget_ms
             if telemetry.sla_met:
                 self.sla_passes += 1
             self.total_latency_ms += telemetry.latency_ms
-            self.cache.set(req.domain, req.mode, record.model_copy(update={"lead_email": None}))
+            self.cache.set(req.domain, req.mode, record)
             return EnrichResponse(task_id=task_id, record=record, telemetry=telemetry)
 
-        # Remaining budget for Tier 2 + Tier 3 in DEEP mode
+        # Authoritative source lookup (LinkedIn via Coresignal/Bright Data + ZeroBounce)
+        should_run_external = (
+            req.mode == EnrichmentMode.DEEP
+            if req.use_external_sources is None
+            else req.use_external_sources
+        )
+        if should_run_external:
+            remaining_s = budget_s - (time.perf_counter() - start)
+            if remaining_s >= 0.35:
+                try:
+                    auth_results = await asyncio.wait_for(
+                        run_authority_sources(
+                            domain=req.domain,
+                            email=req.email,
+                            linkedin_url=record.linkedin_url,
+                            settings=self.settings,
+                            timeout=max(0.25, remaining_s - 0.1),
+                        ),
+                        timeout=remaining_s,
+                    )
+                    for auth_res in auth_results:
+                        updated = apply_source_with_priority(record, auth_res)
+                        if (updated or auth_res.fields or auth_res.email_validation) and (
+                            auth_res.tier not in telemetry.tiers_executed
+                        ):
+                            telemetry.tiers_executed.append(auth_res.tier)
+                except asyncio.TimeoutError:
+                    telemetry.timed_out_early = True
+
+        # Stop after Tier 1 (+ optional authority sources) in FAST mode or once all fields are resolved
+        missing = _missing_fields(record, self.settings.confidence_threshold)
+        if req.mode == EnrichmentMode.FAST or not missing:
+            telemetry.latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            telemetry.sla_met = telemetry.latency_ms <= req.latency_budget_ms
+            if telemetry.sla_met:
+                self.sla_passes += 1
+            self.total_latency_ms += telemetry.latency_ms
+            self.cache.set(req.domain, req.mode, record)
+            return EnrichResponse(task_id=task_id, record=record, telemetry=telemetry)
+
+        # Remaining budget for Tier 2 + optional Bright Data fallback + Tier 3 in DEEP mode
         remaining_s = max(0.1, budget_s - (time.perf_counter() - start))
         try:
             snippets = await asyncio.wait_for(
@@ -194,26 +238,57 @@ class EnrichmentOrchestrator:
             if snippets:
                 telemetry.tiers_executed.append(EnrichmentTier.TIER_2_WEB_RESEARCH)
 
-            remaining_s = max(0.1, budget_s - (time.perf_counter() - start))
-            usage = await asyncio.wait_for(
-                run_tier3_llm(
-                    record=record,
-                    fetched_pages=fetched_pages,
-                    snippets=snippets,
-                    missing_fields=missing,
-                    settings=self.settings,
-                ),
-                timeout=remaining_s,
-            )
-            if usage.prompt_tokens > 0 or usage.completion_tokens > 0:
-                telemetry.tiers_executed.append(EnrichmentTier.TIER_3_LLM_EXTRACTION)
+            # If Bright Data is configured and LinkedIn URL was only discovered in Tier 2 snippets, scrape it now
+            discovered_li = extract_linkedin_company_url(snippets)
+            if (
+                self.settings.brightdata_api_key
+                and discovered_li
+                and not record.linkedin_url
+                and EnrichmentTier.LINKEDIN_BRIGHTDATA not in telemetry.tiers_executed
+                and EnrichmentTier.LINKEDIN_CORESIGNAL not in telemetry.tiers_executed
+            ):
+                record.linkedin_url = discovered_li
+                rem_bd = budget_s - (time.perf_counter() - start)
+                if rem_bd >= 1.0:
+                    async with httpx.AsyncClient() as bd_client:
+                        bd_res = await asyncio.wait_for(
+                            fetch_brightdata_linkedin(
+                                discovered_li,
+                                self.settings,
+                                bd_client,
+                                timeout=max(0.5, rem_bd - 0.5),
+                                domain=req.domain,
+                            ),
+                            timeout=rem_bd,
+                        )
+                    if bd_res is not None:
+                        if apply_source_with_priority(record, bd_res):
+                            telemetry.tiers_executed.append(
+                                EnrichmentTier.LINKEDIN_BRIGHTDATA
+                            )
+                        missing = _missing_fields(record, self.settings.confidence_threshold)
 
-            telemetry.llm_provider = usage.provider
-            telemetry.llm_model = usage.model
-            telemetry.prompt_tokens = usage.prompt_tokens
-            telemetry.completion_tokens = usage.completion_tokens
-            telemetry.estimated_cost_usd = usage.estimated_cost_usd
-            telemetry.llm_error = usage.error
+            if missing:
+                remaining_s = max(0.1, budget_s - (time.perf_counter() - start))
+                usage = await asyncio.wait_for(
+                    run_tier3_llm(
+                        record=record,
+                        fetched_pages=fetched_pages,
+                        snippets=snippets,
+                        missing_fields=missing,
+                        settings=self.settings,
+                    ),
+                    timeout=remaining_s,
+                )
+                if usage.prompt_tokens > 0 or usage.completion_tokens > 0:
+                    telemetry.tiers_executed.append(EnrichmentTier.TIER_3_LLM_EXTRACTION)
+
+                telemetry.llm_provider = usage.provider
+                telemetry.llm_model = usage.model
+                telemetry.prompt_tokens = usage.prompt_tokens
+                telemetry.completion_tokens = usage.completion_tokens
+                telemetry.estimated_cost_usd = usage.estimated_cost_usd
+                telemetry.llm_error = usage.error
         except asyncio.TimeoutError:
             telemetry.timed_out_early = True
 

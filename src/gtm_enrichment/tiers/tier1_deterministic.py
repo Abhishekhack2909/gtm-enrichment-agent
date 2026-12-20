@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import json
 import os
 import re
 import ssl
@@ -160,7 +161,9 @@ async def check_host_safety_async(
     return True, False, False
 
 
-async def _validate_redirect_url_async(raw_url: str) -> tuple[Optional[str], bool]:
+async def _validate_redirect_url_async(
+    raw_url: str, prechecked_host: Optional[str] = None
+) -> tuple[Optional[str], bool]:
     """Validate redirect target scheme, hostname, and resolved IP."""
     parsed = urlparse(raw_url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -171,6 +174,8 @@ async def _validate_redirect_url_async(raw_url: str) -> tuple[Optional[str], boo
         EnrichRequest.normalize_domain(parsed.hostname)
     except ValueError:
         return None, True
+    if prechecked_host and parsed.hostname.lower() == prechecked_host.lower():
+        return raw_url, False
     safe, ssrf_blocked, _ = await check_host_safety_async(parsed.hostname, lifetime=1.0)
     if not safe:
         return None, ssrf_blocked
@@ -234,15 +239,54 @@ def _clean_text(html: str, max_chars: int = 4000) -> tuple[str, dict[str, str]]:
             meta[key] = str(tag["content"]).strip()
 
     # Extract JSON-LD Organization name before stripping <script> tags
+    def _find_org_name(obj: Any) -> Optional[str]:
+        if isinstance(obj, dict):
+            typ = obj.get("@type")
+            types = typ if isinstance(typ, list) else ([typ] if isinstance(typ, str) else [])
+            if any(isinstance(t, str) and t.lower() == "organization" for t in types):
+                nm = obj.get("name")
+                if isinstance(nm, str) and 2 <= len(nm.strip()) <= 60:
+                    return nm.strip()
+            for v in obj.values():
+                found = _find_org_name(v)
+                if found:
+                    return found
+        elif isinstance(obj, list):
+            for item in obj:
+                found = _find_org_name(item)
+                if found:
+                    return found
+        return None
+
     for ld_script in soup.find_all("script", attrs={"type": "application/ld+json"}):
         raw_ld = ld_script.string or ""
-        org_match = re.search(
-            r'"@type"\s*:\s*"Organization"[^}]*"name"\s*:\s*"([^"]{2,60})"',
-            raw_ld,
+        try:
+            org_name = _find_org_name(json.loads(raw_ld))
+            if org_name:
+                meta["jsonld_org_name"] = org_name
+                break
+        except Exception:
+            org_match = re.search(
+                r'"@type"\s*:\s*"Organization"[^}]*"name"\s*:\s*"([^"]{2,60})"',
+                raw_ld,
+            )
+            if org_match:
+                meta["jsonld_org_name"] = org_match.group(1).strip()
+                break
+
+    # Extract LinkedIn company URL from homepage/page links before decomposing tags
+    for a_tag in soup.find_all("a", href=True):
+        href = str(a_tag["href"]).strip()
+        li_match = re.match(
+            r"^https?://(?:[a-z]{2,3}\.)?(?:www\.)?linkedin\.com/company/([a-zA-Z0-9._-]+)",
+            href,
+            re.IGNORECASE,
         )
-        if org_match:
-            meta["jsonld_org_name"] = org_match.group(1).strip()
-            break
+        if li_match:
+            slug = li_match.group(1).strip("/")
+            if slug:
+                meta["linkedin_url"] = f"https://www.linkedin.com/company/{slug}"
+                break
 
     for noise in soup(["script", "style", "noscript", "svg"]):
         noise.decompose()
@@ -290,7 +334,9 @@ async def _fetch_page(
                         if not location:
                             return current_url, None, {}, False
                         next_url = urljoin(current_url, location)
-                        valid_next, ssrf_blocked = await _validate_redirect_url_async(next_url)
+                        valid_next, ssrf_blocked = await _validate_redirect_url_async(
+                            next_url, prechecked_host=prechecked_host
+                        )
                         if not valid_next:
                             return next_url, None, {}, ssrf_blocked
                         current_url = valid_next
@@ -306,9 +352,13 @@ async def _fetch_page(
                     async for chunk in resp.aiter_bytes():
                         chunks.append(chunk)
                         total_bytes += len(chunk)
-                        if total_bytes >= 262144:
+                        if total_bytes >= 524288:
                             break
-                    html_slice = b"".join(chunks)[:262144].decode(
+                        if total_bytes >= 262144:
+                            recent = b"".join(chunks[-2:]).lower()
+                            if b"</title>" in recent or b"</head>" in recent:
+                                break
+                    html_slice = b"".join(chunks)[:524288].decode(
                         resp.encoding or "utf-8", errors="replace"
                     )
                     text, meta = await asyncio.to_thread(_clean_text, html_slice)
@@ -322,7 +372,9 @@ async def _fetch_page(
                     if not location:
                         return current_url, None, {}, False
                     next_url = urljoin(current_url, location)
-                    valid_next, ssrf_blocked = await _validate_redirect_url_async(next_url)
+                    valid_next, ssrf_blocked = await _validate_redirect_url_async(
+                        next_url, prechecked_host=prechecked_host
+                    )
                     if not valid_next:
                         return next_url, None, {}, ssrf_blocked
                     current_url = valid_next
@@ -332,7 +384,7 @@ async def _fetch_page(
                     "content-type", ""
                 ):
                     return str(resp.url), None, {}, False
-                text, meta = await asyncio.to_thread(_clean_text, resp.text[:262144])
+                text, meta = await asyncio.to_thread(_clean_text, resp.text[:524288])
                 return str(resp.url), text, meta, False
         return current_url, None, {}, False
     except Exception:
@@ -511,18 +563,45 @@ async def run_tier1(
     for idx, (final_url, text, meta, _) in enumerate(results):
         if text:
             fetched_pages[final_url] = text
+        if not record.linkedin_url and meta.get("linkedin_url"):
+            record.linkedin_url = meta["linkedin_url"]
         if idx == 0:
             homepage_meta = meta
 
     # Company name from og:site_name, application-name, JSON-LD Organization, title (preferring domain-stem match), or body/copyright
+    def _brand_matches_domain(candidate: str, stem: str) -> bool:
+        cand_slug = re.sub(r"[^a-z0-9]", "", candidate.lower())
+        stem_slug = re.sub(r"[^a-z0-9]", "", stem.lower())
+        if not cand_slug or not stem_slug:
+            return False
+        if stem_slug in cand_slug:
+            return True
+        if len(cand_slug) >= 4 and cand_slug in stem_slug:
+            return True
+        for tok in re.findall(r"[a-z0-9]+", candidate.lower()):
+            if len(tok) >= 4 and tok in stem_slug:
+                return True
+        if len(cand_slug) >= 3 and stem_slug in (
+            f"get{cand_slug}",
+            f"try{cand_slug}",
+            f"use{cand_slug}",
+            f"{cand_slug}hq",
+            f"{cand_slug}ai",
+            f"{cand_slug}io",
+            f"{cand_slug}app",
+            f"{cand_slug}labs",
+        ):
+            return True
+        return False
+
     domain_stem = domain.split(".")[0].lower()
     raw_title = homepage_meta.get("title") or homepage_meta.get("og_title") or ""
     parts = [p.strip() for p in re.split(r"\s*[|\-–—:]\s*", raw_title) if p.strip()]
-    stem_match = next((p for p in parts if domain_stem in p.lower()), None)
+    stem_match = next((p for p in parts if _brand_matches_domain(p, domain_stem)), None)
     if not stem_match:
         og_title = homepage_meta.get("og_title") or ""
         og_parts = [p.strip() for p in re.split(r"\s*[|\-–—:]\s*", og_title) if p.strip()]
-        stem_match = next((p for p in og_parts if domain_stem in p.lower()), None)
+        stem_match = next((p for p in og_parts if _brand_matches_domain(p, domain_stem)), None)
 
     site_name = (
         homepage_meta.get("og_site_name")
@@ -530,7 +609,7 @@ async def run_tier1(
         or homepage_meta.get("jsonld_org_name")
     )
     # Only trust site_name directly if it matches domain_stem (guards against author/founder names in og:site_name)
-    if site_name and domain_stem in site_name.lower():
+    if site_name and _brand_matches_domain(site_name, domain_stem):
         record.company_name = ProvenanceField(
             value=site_name,
             confidence=0.9,

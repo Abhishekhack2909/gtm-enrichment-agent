@@ -155,3 +155,30 @@ async def test_nat64_unwrapping_allows_public_and_blocks_private():
         safe, blocked, _ = await check_host_safety_async("evil-nat64.example.com")
         assert safe is False
         assert blocked is True
+
+
+async def test_same_host_redirect_reuses_prechecked_dns():
+    redirect_resp = MagicMock(spec=httpx.Response)
+    redirect_resp.status_code = 301
+    redirect_resp.headers = {"location": "https://public.example.com/en-us"}
+
+    ok_resp = MagicMock(spec=httpx.Response)
+    ok_resp.status_code = 200
+    ok_resp.url = "https://public.example.com/en-us"
+    ok_resp.headers = {"content-type": "text/html"}
+    ok_resp.text = "<html><title>Public Co</title><body>Hello world</body></html>"
+
+    client = MagicMock(spec=httpx.AsyncClient)
+    client.get = AsyncMock(side_effect=[redirect_resp, ok_resp])
+
+    with patch(
+        "gtm_enrichment.tiers.tier1_deterministic.check_host_safety_async",
+        new=AsyncMock(return_value=(True, False, False)),
+    ) as mock_dns:
+        url, text, meta, blocked = await _fetch_page(
+            client, "https://public.example.com", prechecked_host="public.example.com"
+        )
+
+    assert blocked is False
+    assert meta["title"] == "Public Co"
+    assert mock_dns.call_count == 0

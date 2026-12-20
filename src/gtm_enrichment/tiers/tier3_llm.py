@@ -257,16 +257,17 @@ def _validate_and_apply(
             raw["value"], src, ev, allowed_sources, field_name=fname, domain=record.domain
         )
         if rejection:
-            setattr(
-                record,
-                fname,
-                ProvenanceField(
-                    value=None,
-                    confidence=0.0,
-                    tier=EnrichmentTier.ABSTAINED,
-                    abstention_reason=rejection,
-                ),
-            )
+            if current.value is None:
+                setattr(
+                    record,
+                    fname,
+                    ProvenanceField(
+                        value=None,
+                        confidence=0.0,
+                        tier=EnrichmentTier.ABSTAINED,
+                        abstention_reason=rejection,
+                    ),
+                )
             continue
 
         setattr(

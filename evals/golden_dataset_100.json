@@ -6,7 +6,7 @@
     "expected_company_keywords": [
       "sentry"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "render",
@@ -15,7 +15,7 @@
     "expected_company_keywords": [
       "render"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "planetscale",
@@ -24,7 +24,7 @@
     "expected_company_keywords": [
       "planetscale"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "railway",
@@ -33,7 +33,7 @@
     "expected_company_keywords": [
       "railway"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "twilio",
@@ -42,7 +42,7 @@
     "expected_company_keywords": [
       "twilio"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "sendgrid",
@@ -51,7 +51,7 @@
     "expected_company_keywords": [
       "sendgrid"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "algolia",
@@ -60,7 +60,7 @@
     "expected_company_keywords": [
       "algolia"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "auth0",
@@ -69,7 +69,7 @@
     "expected_company_keywords": [
       "auth0"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "okta",
@@ -78,7 +78,7 @@
     "expected_company_keywords": [
       "okta"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "hashicorp",
@@ -96,7 +96,7 @@
     "expected_company_keywords": [
       "elastic"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "mongodb",
@@ -105,7 +105,7 @@
     "expected_company_keywords": [
       "mongodb"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "redis",
@@ -114,7 +114,7 @@
     "expected_company_keywords": [
       "redis"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "confluent",
@@ -123,7 +123,7 @@
     "expected_company_keywords": [
       "confluent"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "grafana",
@@ -132,7 +132,7 @@
     "expected_company_keywords": [
       "grafana"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "docker",
@@ -141,7 +141,7 @@
     "expected_company_keywords": [
       "docker"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "gitlab",
@@ -150,7 +150,7 @@
     "expected_company_keywords": [
       "gitlab"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "atlassian",
@@ -159,7 +159,7 @@
     "expected_company_keywords": [
       "atlassian"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "asana",
@@ -168,7 +168,7 @@
     "expected_company_keywords": [
       "asana"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "monday",
@@ -177,7 +177,7 @@
     "expected_company_keywords": [
       "monday"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "clickup",
@@ -186,7 +186,7 @@
     "expected_company_keywords": [
       "clickup"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "airtable",
@@ -195,7 +195,7 @@
     "expected_company_keywords": [
       "airtable"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "miro",
@@ -204,7 +204,7 @@
     "expected_company_keywords": [
       "miro"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "loom",
@@ -213,7 +213,7 @@
     "expected_company_keywords": [
       "loom"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "calendly",
@@ -222,7 +222,7 @@
     "expected_company_keywords": [
       "calendly"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "typeform",
@@ -231,7 +231,7 @@
     "expected_company_keywords": [
       "typeform"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "hubspot",
@@ -240,7 +240,7 @@
     "expected_company_keywords": [
       "hubspot"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "salesforce",
@@ -249,7 +249,7 @@
     "expected_company_keywords": [
       "salesforce"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "zendesk",
@@ -258,7 +258,7 @@
     "expected_company_keywords": [
       "zendesk"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "intercom",
@@ -267,7 +267,7 @@
     "expected_company_keywords": [
       "intercom"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "freshworks",
@@ -276,7 +276,7 @@
     "expected_company_keywords": [
       "freshworks"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "gong",
@@ -285,16 +285,17 @@
     "expected_company_keywords": [
       "gong"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "clari",
     "email": "rev@clari.com",
     "domain": "clari.com",
     "expected_company_keywords": [
+      "salesloft",
       "clari"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "outreach",
@@ -303,7 +304,7 @@
     "expected_company_keywords": [
       "outreach"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "salesloft",
@@ -312,7 +313,7 @@
     "expected_company_keywords": [
       "salesloft"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "zoominfo",
@@ -321,7 +322,7 @@
     "expected_company_keywords": [
       "zoominfo"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "apollo",
@@ -330,7 +331,7 @@
     "expected_company_keywords": [
       "apollo"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "clay",
@@ -339,7 +340,7 @@
     "expected_company_keywords": [
       "clay"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "attio",
@@ -348,7 +349,7 @@
     "expected_company_keywords": [
       "attio"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "folk",
@@ -357,7 +358,7 @@
     "expected_company_keywords": [
       "folk"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "brex",
@@ -366,7 +367,7 @@
     "expected_company_keywords": [
       "brex"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "ramp",
@@ -375,7 +376,7 @@
     "expected_company_keywords": [
       "ramp"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "mercury",
@@ -384,7 +385,7 @@
     "expected_company_keywords": [
       "mercury"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "rippling",
@@ -393,7 +394,7 @@
     "expected_company_keywords": [
       "rippling"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "gusto",
@@ -411,7 +412,7 @@
     "expected_company_keywords": [
       "deel"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "remote",
@@ -420,7 +421,7 @@
     "expected_company_keywords": [
       "remote"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "lattice",
@@ -429,7 +430,7 @@
     "expected_company_keywords": [
       "lattice"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "greenhouse",
@@ -438,7 +439,7 @@
     "expected_company_keywords": [
       "greenhouse"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "lever",
@@ -447,7 +448,7 @@
     "expected_company_keywords": [
       "lever"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "ashby",
@@ -456,7 +457,7 @@
     "expected_company_keywords": [
       "ashby"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "gem",
@@ -465,7 +466,7 @@
     "expected_company_keywords": [
       "gem"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "shopify",
@@ -474,7 +475,7 @@
     "expected_company_keywords": [
       "shopify"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "square",
@@ -483,7 +484,7 @@
     "expected_company_keywords": [
       "square"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "plaid",
@@ -492,7 +493,7 @@
     "expected_company_keywords": [
       "plaid"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "adyen",
@@ -501,7 +502,7 @@
     "expected_company_keywords": [
       "adyen"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "wise",
@@ -510,7 +511,7 @@
     "expected_company_keywords": [
       "wise"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "retool",
@@ -519,7 +520,7 @@
     "expected_company_keywords": [
       "retool"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "temporal",
@@ -528,16 +529,17 @@
     "expected_company_keywords": [
       "temporal"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "dbt",
     "email": "data@getdbt.com",
     "domain": "getdbt.com",
     "expected_company_keywords": [
+      "dbt labs",
       "dbt"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "fivetran",
@@ -546,7 +548,7 @@
     "expected_company_keywords": [
       "fivetran"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "airbyte",
@@ -555,7 +557,7 @@
     "expected_company_keywords": [
       "airbyte"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "clickhouse",
@@ -564,7 +566,7 @@
     "expected_company_keywords": [
       "clickhouse"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "duckdb",
@@ -573,7 +575,7 @@
     "expected_company_keywords": [
       "duckdb"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "turso",
@@ -582,7 +584,7 @@
     "expected_company_keywords": [
       "turso"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "upstash",
@@ -591,7 +593,7 @@
     "expected_company_keywords": [
       "upstash"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "inngest",
@@ -600,7 +602,7 @@
     "expected_company_keywords": [
       "inngest"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "trigger",
@@ -609,16 +611,16 @@
     "expected_company_keywords": [
       "trigger"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "valtown",
     "email": "js@val.town",
     "domain": "val.town",
     "expected_company_keywords": [
-      "val"
+      "val town"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "convex",
@@ -627,7 +629,7 @@
     "expected_company_keywords": [
       "convex"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "prisma",
@@ -636,7 +638,7 @@
     "expected_company_keywords": [
       "prisma"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "drizzle",
@@ -645,7 +647,7 @@
     "expected_company_keywords": [
       "drizzle"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "astro",
@@ -654,7 +656,7 @@
     "expected_company_keywords": [
       "astro"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "remix",
@@ -663,7 +665,7 @@
     "expected_company_keywords": [
       "remix"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "deno",
@@ -672,7 +674,7 @@
     "expected_company_keywords": [
       "deno"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "bun",
@@ -681,7 +683,7 @@
     "expected_company_keywords": [
       "bun"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "pulumi",
@@ -690,7 +692,7 @@
     "expected_company_keywords": [
       "pulumi"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "spacelift",
@@ -699,7 +701,7 @@
     "expected_company_keywords": [
       "spacelift"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "tailscale",
@@ -708,7 +710,7 @@
     "expected_company_keywords": [
       "tailscale"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "ngrok",
@@ -717,7 +719,7 @@
     "expected_company_keywords": [
       "ngrok"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "doppler",
@@ -726,7 +728,7 @@
     "expected_company_keywords": [
       "doppler"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "infisical",
@@ -735,7 +737,7 @@
     "expected_company_keywords": [
       "infisical"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "snyk",
@@ -744,7 +746,7 @@
     "expected_company_keywords": [
       "snyk"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "wiz",
@@ -753,7 +755,7 @@
     "expected_company_keywords": [
       "wiz"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "vanta",
@@ -762,7 +764,7 @@
     "expected_company_keywords": [
       "vanta"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "drata",
@@ -771,7 +773,7 @@
     "expected_company_keywords": [
       "drata"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "workos",
@@ -780,7 +782,7 @@
     "expected_company_keywords": [
       "workos"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "stytch",
@@ -789,7 +791,7 @@
     "expected_company_keywords": [
       "stytch"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "descope",
@@ -798,7 +800,7 @@
     "expected_company_keywords": [
       "descope"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "launchdarkly",
@@ -807,7 +809,7 @@
     "expected_company_keywords": [
       "launchdarkly"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "statsig",
@@ -816,7 +818,7 @@
     "expected_company_keywords": [
       "statsig"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "amplitude",
@@ -825,7 +827,7 @@
     "expected_company_keywords": [
       "amplitude"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "mixpanel",
@@ -834,7 +836,7 @@
     "expected_company_keywords": [
       "mixpanel"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "segment",
@@ -843,7 +845,7 @@
     "expected_company_keywords": [
       "segment"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "rudderstack",
@@ -852,7 +854,7 @@
     "expected_company_keywords": [
       "rudderstack"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "hightouch",
@@ -861,16 +863,17 @@
     "expected_company_keywords": [
       "hightouch"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "census",
     "email": "retl@getcensus.com",
     "domain": "getcensus.com",
     "expected_company_keywords": [
+      "fivetran",
       "census"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "hex",
@@ -879,16 +882,17 @@
     "expected_company_keywords": [
       "hex"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "omni",
     "email": "bi@omni.co",
     "domain": "omni.co",
     "expected_company_keywords": [
+      "omni analytics",
       "omni"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "preset",
@@ -897,6 +901,6 @@
     "expected_company_keywords": [
       "preset"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   }
 ]

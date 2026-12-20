@@ -333,3 +333,35 @@ def test_company_name_rejects_founder_names():
         )
         assert rec.company_name.value is None
         assert rec.company_name.tier == EnrichmentTier.ABSTAINED
+
+
+async def test_tier1_jsonld_graph_and_affix_brand_extraction():
+    from unittest.mock import AsyncMock, patch
+    from gtm_enrichment.tiers.tier1_deterministic import _clean_text, run_tier1
+
+    html_graph = (
+        '<html><head><title>The AI CRM</title>'
+        '<script type="application/ld+json">'
+        '{"@graph": [{"url": "https://folk.app", "name": "folk", "@type": "Organization"}]}'
+        '</script></head><body>Hello</body></html>'
+    )
+    _, meta = _clean_text(html_graph)
+    assert meta.get("jsonld_org_name") == "folk"
+
+    with (
+        patch(
+            "gtm_enrichment.tiers.tier1_deterministic.check_host_safety_async",
+            new=AsyncMock(return_value=(True, False, False)),
+        ),
+        patch(
+            "gtm_enrichment.tiers.tier1_deterministic.lookup_mx_async",
+            new=AsyncMock(return_value=(True, "Google Workspace")),
+        ),
+        patch(
+            "gtm_enrichment.tiers.tier1_deterministic._fetch_page",
+            new=AsyncMock(return_value=("https://squareup.com/us/en", "Payments", {"og_site_name": "Square", "title": "Power your entire business | Square"}, False)),
+        ),
+    ):
+        res = await run_tier1("squareup.com", timeout=2.0)
+        assert res.record.company_name.value == "Square"
+        assert res.record.company_name.tier == EnrichmentTier.TIER_1_DETERMINISTIC

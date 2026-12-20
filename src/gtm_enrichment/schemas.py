@@ -17,10 +17,26 @@ T = TypeVar("T")
 
 class EnrichmentTier(str, Enum):
     CACHE = "cache"
+    LINKEDIN_CORESIGNAL = "linkedin_coresignal"
+    LINKEDIN_BRIGHTDATA = "linkedin_brightdata"
     TIER_1_DETERMINISTIC = "tier_1_deterministic"
+    ZEROBOUNCE = "zerobounce"
     TIER_2_WEB_RESEARCH = "tier_2_web_research"
     TIER_3_LLM_EXTRACTION = "tier_3_llm_extraction"
     ABSTAINED = "abstained"
+
+
+# Lower value = higher source authority (Brian's priority: LinkedIn > Website > ZeroBounce > Fallback)
+SOURCE_PRIORITY: dict[EnrichmentTier, int] = {
+    EnrichmentTier.LINKEDIN_CORESIGNAL: 1,
+    EnrichmentTier.LINKEDIN_BRIGHTDATA: 1,
+    EnrichmentTier.TIER_1_DETERMINISTIC: 2,
+    EnrichmentTier.ZEROBOUNCE: 3,
+    EnrichmentTier.TIER_3_LLM_EXTRACTION: 4,
+    EnrichmentTier.TIER_2_WEB_RESEARCH: 4,
+    EnrichmentTier.CACHE: 5,
+    EnrichmentTier.ABSTAINED: 99,
+}
 
 
 class EnrichmentMode(str, Enum):
@@ -51,6 +67,20 @@ class InfraSignals(BaseModel):
     pricing_model: ProvenanceField[str] = Field(default_factory=ProvenanceField)
 
 
+class EmailValidation(BaseModel):
+    """ZeroBounce lead email deliverability & domain hygiene result (never shared across cached coworkers)."""
+
+    status: Optional[str] = None
+    sub_status: Optional[str] = None
+    free_email: Optional[bool] = None
+    mx_found: Optional[str] = None
+    smtp_provider: Optional[str] = None
+    domain_website_exists: Optional[str] = None
+    domain_registrant_company_name: Optional[str] = None
+    domain_detected_services: list[str] = Field(default_factory=list)
+    source_url: str = "https://api.zerobounce.net/v2/validate"
+
+
 class GoldenRecord(BaseModel):
     """Canonical CRM-ready account record with zero-hallucination provenance."""
 
@@ -58,6 +88,8 @@ class GoldenRecord(BaseModel):
     lead_email: Optional[str] = None
     is_free_email_provider: bool = False
     domain_reachable: Optional[bool] = None
+    linkedin_url: Optional[str] = None
+    email_validation: Optional[EmailValidation] = None
     company_name: ProvenanceField[str] = Field(default_factory=ProvenanceField)
     description: ProvenanceField[str] = Field(default_factory=ProvenanceField)
     industry: ProvenanceField[str] = Field(default_factory=ProvenanceField)
@@ -107,6 +139,10 @@ class EnrichRequest(BaseModel):
         description="Hard SLA latency budget in milliseconds for inbound routing",
     )
     bypass_cache: bool = False
+    use_external_sources: Optional[bool] = Field(
+        default=None,
+        description="Whether to query external LinkedIn/ZeroBounce APIs (defaults to True in 'deep', False in 'fast')",
+    )
 
     @field_validator("domain")
     @classmethod

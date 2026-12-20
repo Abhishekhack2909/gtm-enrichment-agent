@@ -165,3 +165,28 @@ Dataset: `evals/golden_dataset_100.json` (`n=100`, SHA-256: `C8D98AB9280FEF04254
 - Stable concurrent name accuracy under load.
 - LinkedIn or ZeroBounce data source integration (not started).
 - Manual review of the 100 labels in `evals/golden_dataset_100.json` (`needs_human_review` flags still on).
+
+
+---
+
+# Session 8 — Authoritative Sources (LinkedIn + ZeroBounce), Tier 1 Fixes & Label Audit
+
+Test count before: **41 passed**.
+Test count after: **50 passed** (0 failed, 0 skipped via `uv run pytest -v`).
+
+- **Source-Priority Waterfall (`src/gtm_enrichment/config.py`, `src/gtm_enrichment/schemas.py`, `src/gtm_enrichment/tiers/authority_sources.py`, `src/gtm_enrichment/orchestrator.py`):**
+  - Added `SOURCE_PRIORITY` merging: LinkedIn (`Coresignal` / `Bright Data`) `1` > Company Website `2` > `ZeroBounce` `3` > Web/LLM `4`.
+  - Implemented `fetch_coresignal_company`, `fetch_brightdata_linkedin` (via Bright Data MCP `search_dataset` on `gd_l1vikfnt1wgvvqz95w` in ~0.87s on free-credit tokens with flagship disambiguation `_select_best_brightdata_hit` + direct REST fallback), and `fetch_zerobounce_validation` (with `domain_info=true&await=true` and WHOIS-privacy placeholder filtering).
+  - Protected `fast` inbound mode & credits with `use_external_sources` (`None` -> `True` in `deep`, `False` in `fast`).
+  - Live-verified on `nebius.com`: Bright Data MCP returned `Nebius`, `2,091 employees`, `Amsterdam, NL`, `Public Company`, and `Technology, Information and Internet`; ZeroBounce returned `invalid` (`mailbox_not_found`) and `domain_detected_services` (16 SaaS tools); 0-credit Coresignal (`http_403`) fell back cleanly to Bright Data.
+- **Privacy & Handle Fix (`src/gtm_enrichment/cache.py`):**
+  - Stripped `email_validation` alongside `lead_email` on cache writes and reads so ZeroBounce email validity never leaks across coworkers.
+  - Closed `sqlite3.Connection` via `@contextmanager` in `_connect()` (fixed GC handle leak causing ~110ms test spikes).
+- **Tier 1 Extraction & Redirect DNS Reuse (`src/gtm_enrichment/tiers/tier1_deterministic.py`):**
+  - Extracted `linkedin.com/company/<slug>` links from HTML `<a>` tags at 0 ms extra network cost.
+  - Added `_brand_matches_domain` for affix domains (e.g. `squareup.com` -> `Square`), `@graph`/key-order JSON-LD `Organization.name` extraction, `512 KB` early-stop HTML stream cap (fixes Next.js `<head>` cutoffs past 256 KB on `deel.com`/`intercom.com`), and `prechecked_host` reuse on same-host redirects.
+- **100-Domain Label Audit (`evals/golden_dataset_100.json`):**
+  - Audited all 100 entries against live sites (`98/100` HTTP 200): updated M&A/rebrand redirects (`clari.com` -> `Salesloft`, `getcensus.com` -> `Fivetran`), tightened `val.town` -> `["val town"]`, `dbt` -> `["dbt labs", "dbt"]`, `omni` -> `["omni analytics", "omni"]`, and cleared `needs_human_review` on the `98` verified entries (`hashicorp`, `gusto` remain `true` due to `429`/`403` bot challenges).
+- **Clean 100-Domain Concurrency Run (`n=100`, `2000ms` SLA, cache cleared):**
+  - `c=1`: `name+<=2s = 47/100`, `cutoff_hits = 45`, `within_2s = 100/100`, `p50 = 1770.1 ms`, `p95 = 1879.5 ms`.
+  - `c=10`: `name+<=2s = 35/100`, `cutoff_hits = 63`, `within_2s = 95/100`, `p50 = 1861.1 ms`, `p95 = 2001.6 ms`.

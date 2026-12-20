@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import sqlite3
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Iterator, Optional
 
 from gtm_enrichment.schemas import EnrichmentMode, GoldenRecord
 
@@ -19,8 +20,13 @@ class EnrichmentCache:
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.db_path, timeout=5.0)
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        conn = sqlite3.connect(self.db_path, timeout=5.0)
+        try:
+            yield conn
+        finally:
+            conn.close()
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -54,8 +60,10 @@ class EnrichmentCache:
         return GoldenRecord.model_validate_json(record_json)
 
     def set(self, domain: str, mode: EnrichmentMode, record: GoldenRecord) -> None:
-        # Cache only company facts; never persist person-level lead_email.
-        sanitized = record.model_copy(update={"lead_email": None})
+        # Cache only company facts; never persist person-level lead_email or email_validation.
+        sanitized = record.model_copy(
+            update={"lead_email": None, "email_validation": None}
+        )
         expires_at = time.time() + self.ttl_seconds
         with self._connect() as conn:
             conn.execute(

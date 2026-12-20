@@ -34,6 +34,15 @@ class Settings(BaseSettings):
     tavily_api_key: str = ""
     serper_api_key: str = ""
 
+    # Optional authoritative LinkedIn & email verification sources
+    # Priority order: LinkedIn (Coresignal / Bright Data) -> Company Website -> ZeroBounce -> Web/LLM
+    coresignal_api_key: str = ""
+    coresignal_base_url: str = "https://api.coresignal.com/cdapi/v2"
+    brightdata_api_key: str = ""
+    brightdata_linkedin_dataset_id: str = "gd_l1vikfnt1wgvvqz95w"
+    brightdata_mcp_url: str = "https://mcp.brightdata.com/mcp"
+    zerobounce_api_key: str = ""
+
     # Waterfall & guardrail thresholds
     confidence_threshold: float = 0.75
     http_timeout_seconds: float = 10.0
