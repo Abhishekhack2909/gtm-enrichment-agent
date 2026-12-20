@@ -87,7 +87,7 @@
     "expected_company_keywords": [
       "hashicorp"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "elastic",
@@ -403,7 +403,7 @@
     "expected_company_keywords": [
       "gusto"
     ],
-    "needs_human_review": true
+    "needs_human_review": false
   },
   {
     "id": "deel",

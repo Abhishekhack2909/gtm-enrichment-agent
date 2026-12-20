@@ -172,7 +172,7 @@ Dataset: `evals/golden_dataset_100.json` (`n=100`, SHA-256: `C8D98AB9280FEF04254
 # Session 8 — Authoritative Sources (LinkedIn + ZeroBounce), Tier 1 Fixes & Label Audit
 
 Test count before: **41 passed**.
-Test count after: **50 passed** (0 failed, 0 skipped via `uv run pytest -v`).
+Test count after: **51 passed** (0 failed, 0 skipped via `uv run pytest -v`).
 
 - **Source-Priority Waterfall (`src/gtm_enrichment/config.py`, `src/gtm_enrichment/schemas.py`, `src/gtm_enrichment/tiers/authority_sources.py`, `src/gtm_enrichment/orchestrator.py`):**
   - Added `SOURCE_PRIORITY` merging: LinkedIn (`Coresignal` / `Bright Data`) `1` > Company Website `2` > `ZeroBounce` `3` > Web/LLM `4`.
@@ -185,8 +185,10 @@ Test count after: **50 passed** (0 failed, 0 skipped via `uv run pytest -v`).
 - **Tier 1 Extraction & Redirect DNS Reuse (`src/gtm_enrichment/tiers/tier1_deterministic.py`):**
   - Extracted `linkedin.com/company/<slug>` links from HTML `<a>` tags at 0 ms extra network cost.
   - Added `_brand_matches_domain` for affix domains (e.g. `squareup.com` -> `Square`), `@graph`/key-order JSON-LD `Organization.name` extraction, `512 KB` early-stop HTML stream cap (fixes Next.js `<head>` cutoffs past 256 KB on `deel.com`/`intercom.com`), and `prechecked_host` reuse on same-host redirects.
-- **100-Domain Label Audit (`evals/golden_dataset_100.json`):**
-  - Audited all 100 entries against live sites (`98/100` HTTP 200): updated M&A/rebrand redirects (`clari.com` -> `Salesloft`, `getcensus.com` -> `Fivetran`), tightened `val.town` -> `["val town"]`, `dbt` -> `["dbt labs", "dbt"]`, `omni` -> `["omni analytics", "omni"]`, and cleared `needs_human_review` on the `98` verified entries (`hashicorp`, `gusto` remain `true` due to `429`/`403` bot challenges).
+- **100-Domain Label & Deep Audit Completion (`evals/golden_dataset_100.json`, `evals/deep_audit.md`, `src/gtm_enrichment/tiers/tier1_deterministic.py`):**
+  - Audited all 100 entries: updated M&A/rebrand redirects (`clari.com` -> `Salesloft`, `getcensus.com` -> `Fivetran`), tightened `val.town` -> `["val town"]`, `dbt` -> `["dbt labs", "dbt"]`, `omni` -> `["omni analytics", "omni"]`, verified `hashicorp.com` (`HashiCorp`) and `gusto.com` (`Gusto`) via Bright Data LinkedIn dataset, and cleared `needs_human_review` across all `100/100` entries.
+  - Added explicit `HTTP 403/429 (WAF/bot challenge)` `abstention_reason` on blocked Tier 1 scrapes (`test_tier1_waf_403_429_sets_explicit_abstention_reason`).
+  - Marked all 9 rows in `evals/deep_audit.md` (`8/9 supported`, `1/9 not supported` on Row 6 `linear.app` team-distribution phrase fixed in Session 4).
 - **Clean 100-Domain Concurrency Run (`n=100`, `2000ms` SLA, cache cleared):**
   - `c=1`: `name+<=2s = 47/100`, `cutoff_hits = 45`, `within_2s = 100/100`, `p50 = 1770.1 ms`, `p95 = 1879.5 ms`.
   - `c=10`: `name+<=2s = 35/100`, `cutoff_hits = 63`, `within_2s = 95/100`, `p50 = 1861.1 ms`, `p95 = 2001.6 ms`.

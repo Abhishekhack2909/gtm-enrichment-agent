@@ -2,7 +2,7 @@
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](#quickstart)
 [![FastAPI](https://img.shields.io/badge/FastAPI-A2A%20JSON--RPC%202.0-009688.svg)](#api-surface)
-[![Tests](https://img.shields.io/badge/pytest-50%20passed-brightgreen.svg)](#tests--evals)
+[![Tests](https://img.shields.io/badge/pytest-51%20passed-brightgreen.svg)](#tests--evals)
 
 Production-oriented **A2A GTM Data Enrichment Agent** engineered for **sub-2s inbound lead triage** (`$0` API/LLM cost) and **deep multi-source outbound research** with strict source provenance and zero-hallucination abstention.
 
@@ -48,10 +48,10 @@ flowchart LR
 | Benchmark | Sample (`n`) | Key Measured Results | Report |
 |---|---:|---|---|
 | **Fast Inbound (`mode=fast`, `2s` SLA)** | `16` | **100.0% SLA pass**, p50 **`1113.42 ms`**, Triage **100.0%**, Name **68.8%**, `$0.00` LLM cost | [`evals/latest_report.md`](evals/latest_report.md) |
-| **Deep Outbound (`mode=deep`, `15s` SLA)** | `50` | **68.0% SLA pass** (`16/50` hit budget), p50 **`4785.81 ms`**, Name **82.0%**, **`$0.000376`**/record est. | [`evals/deep_report.md`](evals/deep_report.md) & [`evals/deep_audit.md`](evals/deep_audit.md) |
+| **Deep Outbound (`mode=deep`, `15s` SLA)** | `50` | **68.0% SLA pass** (`16/50` hit budget), p50 **`4785.81 ms`**, Name **82.0%**, **`$0.000376`**/record est. | [`evals/deep_report.md`](evals/deep_report.md) & [`evals/deep_audit.md`](evals/deep_audit.md) *(8/9 supported)* |
 | **100-Domain Concurrency (`c=1` / `c=10`, `2s`)** | `100` | Latest: **`47/100`** (`c=1`, `within_2s=100/100`) / **`35/100`** (`c=10`, `within_2s=95/100`) `name+<=2s` | [`evals/golden_dataset_100.json`](evals/golden_dataset_100.json) |
 
-> **Variance & Scope Note:** Across 6 alternating Session 7 control runs (`n=100`), `name+<=2s` ranged `26–72/100` (`c=1`) and `17–68/100` (`c=10`), tracking external HTTPS probe latency (`1189 ms → 507 ms`). Tail percentiles (`p95`/`p99`) at `n < 100` are unstable. In [`evals/golden_dataset_100.json`](evals/golden_dataset_100.json), `98/100` labels are live-verified (`2` bot-challenged entries stay `needs_human_review: true`).
+> **Variance & Scope Note:** Across 6 alternating Session 7 control runs (`n=100`), `name+<=2s` ranged `26–72/100` (`c=1`) and `17–68/100` (`c=10`), tracking external HTTPS probe latency (`1189 ms → 507 ms`). Tail percentiles (`p95`/`p99`) at `n < 100` are unstable. All `100/100` labels in [`evals/golden_dataset_100.json`](evals/golden_dataset_100.json) are verified (`needs_human_review: false`); WAF-challenged sites (`403`/`429`) surface explicit abstention reasons.
 
 ---
 
@@ -90,7 +90,7 @@ curl -X POST http://127.0.0.1:8000/a2a \
 ## Tests & Evals
 
 ```bash
-uv run pytest -v                              # 50 offline unit & security tests (isolated from .env)
+uv run pytest -v                              # 51 offline unit & security tests (isolated from .env)
 uv run python -m evals.run_evals              # 16-account fast inbound eval
 uv run python -m evals.concurrency_benchmark  # 100-domain sequential (c=1) vs concurrent (c=10)
 uv run python -m evals.run_evals --mode deep  # 50-account deep eval + audit sampling

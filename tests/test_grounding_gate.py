@@ -365,3 +365,27 @@ async def test_tier1_jsonld_graph_and_affix_brand_extraction():
         res = await run_tier1("squareup.com", timeout=2.0)
         assert res.record.company_name.value == "Square"
         assert res.record.company_name.tier == EnrichmentTier.TIER_1_DETERMINISTIC
+
+
+async def test_tier1_waf_403_429_sets_explicit_abstention_reason():
+    from unittest.mock import AsyncMock, patch
+    from gtm_enrichment.tiers.tier1_deterministic import run_tier1
+
+    with (
+        patch(
+            "gtm_enrichment.tiers.tier1_deterministic.check_host_safety_async",
+            new=AsyncMock(return_value=(True, False, False)),
+        ),
+        patch(
+            "gtm_enrichment.tiers.tier1_deterministic.lookup_mx_async",
+            new=AsyncMock(return_value=(True, "Google Workspace")),
+        ),
+        patch(
+            "gtm_enrichment.tiers.tier1_deterministic._fetch_page",
+            new=AsyncMock(return_value=("https://blocked.example.com", None, {"http_status": "403"}, False)),
+        ),
+    ):
+        res = await run_tier1("blocked.example.com", timeout=2.0)
+        assert res.record.company_name.value is None
+        assert res.record.company_name.tier == EnrichmentTier.ABSTAINED
+        assert "HTTP 403" in (res.record.company_name.abstention_reason or "")

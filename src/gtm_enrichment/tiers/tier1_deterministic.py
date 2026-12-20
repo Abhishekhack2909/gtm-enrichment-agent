@@ -345,7 +345,8 @@ async def _fetch_page(
                     if resp.status_code >= 400 or "text/html" not in resp.headers.get(
                         "content-type", ""
                     ):
-                        return str(resp.url), None, {}, False
+                        err_meta = {"http_status": str(resp.status_code)} if resp.status_code >= 400 else {}
+                        return str(resp.url), None, err_meta, False
 
                     chunks: list[bytes] = []
                     total_bytes = 0
@@ -383,7 +384,8 @@ async def _fetch_page(
                 if resp.status_code >= 400 or "text/html" not in resp.headers.get(
                     "content-type", ""
                 ):
-                    return str(resp.url), None, {}, False
+                    err_meta = {"http_status": str(resp.status_code)} if resp.status_code >= 400 else {}
+                    return str(resp.url), None, err_meta, False
                 text, meta = await asyncio.to_thread(_clean_text, resp.text[:524288])
                 return str(resp.url), text, meta, False
         return current_url, None, {}, False
@@ -668,6 +670,14 @@ async def run_tier1(
                 source_url=base_url,
                 evidence_snippet=f"<title>{raw_title[:160]}</title>",
                 tier=EnrichmentTier.TIER_1_DETERMINISTIC,
+            )
+        elif homepage_meta.get("http_status") in ("403", "429"):
+            record.company_name = ProvenanceField(
+                value=None,
+                confidence=0.0,
+                source_url=base_url,
+                tier=EnrichmentTier.ABSTAINED,
+                abstention_reason=f"Website returned HTTP {homepage_meta['http_status']} (WAF/bot challenge)",
             )
 
     # Description from meta description
